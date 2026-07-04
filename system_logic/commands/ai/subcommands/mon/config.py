@@ -8,10 +8,12 @@ Fitur:
 - Deep merge — nested keys dari user config tidak menimpa seluruh section default.
 - Menyimpan parameter vital untuk OOM Killer (Sentinel).
 
-CHANGELOG:
-- Fixed: shallow merge → deep merge (_deep_merge)
-  Sebelumnya merged.update(user_config) menimpa seluruh nested dict.
-  Sekarang setiap level dict di-merge secara rekursif.
+CHANGELOG v6.0:
+- UPDATE: Sentinel thresholds → 5-phase model (SLEEP/WATCH/WARN/SWAP_ACTIVE/DANGER)
+- UPDATE: Logging frequency per phase (phase1_interval_sec, dst)
+- UPDATE: phase3 trigger = ram_total_pct (RAM+zRAM gabungan)
+- UPDATE: phase4 trigger = swap_file_pct (swap file saja, bukan aggregate)
+- KEEP: deep merge, fail-safe, atomic write
 """
 
 from __future__ import annotations
@@ -27,29 +29,52 @@ from system_logic.core.storage import atomic_write_json, ensure_dir, read_json_s
 # ==========================================================
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "version": 5.0,
+    "version": 6.0,
 
     "sentinel": {
         "enabled":          True,
         "interval_seconds": 1.0,
         "log_path":         str(SENTINEL_LOG_PATH),
 
+        # --------------------------------------------------
+        # 5-PHASE THRESHOLD MODEL
+        # --------------------------------------------------
+        # Phase 0 (SLEEP)       : semua di bawah threshold phase1
+        # Phase 1 (WATCH)       : RAM >= phase1_ram_pct → mulai log
+        # Phase 2 (WARN)        : RAM >= phase2_ram_pct → visual warning
+        # Phase 3 (SWAP_ACTIVE) : RAM total (termasuk zRAM) >= phase3_ram_total_pct
+        #                         → kernel autopilot swap, sentinel log intensif
+        # Phase 4 (DANGER)      : swap file >= phase4_swap_file_pct → kill process
+        # --------------------------------------------------
         "thresholds": {
-            "phase1_log": {
-                "ram_pct":  87.0,
-                "swap_pct": 80.0,
+            "phase1_watch": {
+                "ram_pct":          75.0,   # % dari RAM fisik (psutil virtual_memory)
             },
             "phase2_warn": {
-                "ram_pct":  90.0,
-                "swap_pct": 85.0,
+                "ram_pct":          80.0,   # % dari RAM fisik
             },
-            "phase3_kill": {
-                "ram_pct":      90.0,
-                "ram_hold_sec": 10,
-                "swap_pct":     95.0,
+            "phase3_swap_active": {
+                "ram_total_pct":    85.0,   # % dari RAM fisik + zRAM gabungan
+            },
+            "phase4_danger": {
+                "swap_file_pct":    95.0,   # % dari swap FILE saja (bukan aggregate)
             },
         },
 
+        # --------------------------------------------------
+        # LOGGING FREQUENCY PER PHASE
+        # --------------------------------------------------
+        # 0 = log setiap tick (immediate)
+        "logging": {
+            "phase1_interval_sec": 5.0,
+            "phase2_interval_sec": 2.0,
+            "phase3_interval_sec": 1.0,
+            "phase4_interval_sec": 0.0,
+        },
+
+        # --------------------------------------------------
+        # WHITELIST — tidak akan di-kill di Phase 4
+        # --------------------------------------------------
         "whitelist": [
             "systemd", "init",
             "Xorg", "wayland", "kwin_wayland", "gnome-shell", "surfaceflinger",
@@ -82,8 +107,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
 
     "collectors": {
-        "ping_target":               "google.com",
-        "ping_interval":             2.0,
+        "ping_target":                "google.com",
+        "ping_interval":              2.0,
         "disk_history_window_months": 30,
     },
 }
@@ -159,10 +184,8 @@ def load_config() -> dict[str, Any]:
     user_config = read_json_safe(MON_CONFIG_PATH, default=None)
 
     if user_config is None or not isinstance(user_config, dict):
-        # File corrupt, gunakan default
         return DEFAULT_CONFIG
 
-    # Deep merge — user config menang tapi tidak menghapus nested defaults
     return _deep_merge(DEFAULT_CONFIG, user_config)
 
 
@@ -175,7 +198,7 @@ def get_nested(data: dict, keys: list, default: Any = None) -> Any:
     Ambil value dari nested dict secara aman.
 
     Contoh:
-        get_nested(cfg, ['sentinel', 'thresholds', 'phase1_log'], {})
+        get_nested(cfg, ['sentinel', 'thresholds', 'phase1_watch'], {})
     """
     curr = data
     for k in keys:

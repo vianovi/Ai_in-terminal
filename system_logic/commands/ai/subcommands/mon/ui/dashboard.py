@@ -79,7 +79,7 @@ def get_memory_info() -> Tuple[float, float, float]:
 
 
 def get_swap_info() -> Dict[str, Any]:
-    """Get swap info."""
+    """Get swap aggregate info (untuk Sentinel)."""
     s = collect_system_stats()
     return {
         "ok":    s.get("ok", False),
@@ -325,18 +325,37 @@ class DiskIOSampler:
 # INTERNAL HELPERS (direct psutil / sysfs reads)
 # ==========================================================
 
-def _swap_read() -> Dict[str, Any]:
-    """Baca swap memory via psutil."""
+def _swap_read_breakdown() -> List[Dict[str, Any]]:
+    """
+    Baca swap breakdown dari /proc/swaps via collect_swap_breakdown().
+    Return list per-device (zRAM, SWAP, dst) untuk ditampilkan terpisah di UI.
+    Jika kosong atau gagal, return list kosong.
+    """
+    from ..collectors.system import collect_swap_breakdown
+    try:
+        return collect_swap_breakdown()
+    except Exception:
+        return []
+
+def _swap_read_total() -> Dict[str, Any]:
+    """
+    Baca total swap aggregate via psutil.
+    Dipakai oleh Sentinel untuk swap_pct keseluruhan.
+    """
     out: Dict[str, Any] = {"ok": False, "pct": 0.0, "used": 0, "total": 0}
     if psutil is None:
         return out
     try:
         sw = psutil.swap_memory()
-        out.update({"ok": True, "pct": float(sw.percent), "used": int(sw.used), "total": int(sw.total)})
+        out.update({
+            "ok":    True,
+            "pct":   float(sw.percent),
+            "used":  int(sw.used),
+            "total": int(sw.total),
+        })
     except Exception:
         pass
     return out
-
 
 def _read_key_temps() -> Dict[str, Optional[float]]:
     """Baca temperatur kunci (CPU/NVMe/WiFi) via psutil."""
@@ -813,15 +832,16 @@ def run_live_dashboard(argv: List[str]) -> int:
                 except Exception:
                     ram_pct = ram_used = ram_total = 0.0
 
-                swap    = _swap_read()
-                temps   = _read_key_temps()
-                fan_rpm = _read_fan_rpm()
-                power   = _read_power()          # → PowerReader().read()
-                wifi    = WiFiReader.read()       # → collect_wifi_stats()
+                swap_breakdown = _swap_read_breakdown()
+                swap_total     = _swap_read_total()
+                temps          = _read_key_temps()
+                fan_rpm        = _read_fan_rpm()
+                power          = _read_power()          # → PowerReader().read()
+                wifi           = WiFiReader.read()       # → collect_wifi_stats()
 
                 # Sentinel tick — kirim data dari loop, terima status
-                swap_pct_f = float(swap.get("pct", 0.0))
-                sentinel_result = sentinel.tick(ram_pct, swap_pct_f)
+                swap_pct_f = float(swap_total.get("pct", 0.0))
+                sentinel_result = sentinel.tick(ram_pct, swap_pct_f, swap_breakdown)
 
                 ns.update()
                 if disk_io:
@@ -952,10 +972,22 @@ def run_live_dashboard(argv: List[str]) -> int:
                 _ap(f"{ansi.c_bold()} CPU {ansi.c_reset()} {draw_bar(cpu)} {cpu:>5.1f}%   {ansi.c_dim()}Freq:{ansi.c_reset()} {cpu_freq_str}")
                 _ap(f"{ansi.c_bold()} RAM {ansi.c_reset()} {draw_bar(ram_pct)} {ram_pct:>5.1f}%   {ram_used/(1024**3):.1f}/{ram_total/(1024**3):.1f} GiB")
 
-                if swap.get("ok") and swap.get("total", 0) > 0:
-                    sw_pct = float(swap.get("pct", 0.0))
-                    _ap(f"{ansi.c_bold()}SWAP {ansi.c_reset()} {draw_bar(sw_pct)} {sw_pct:>5.1f}%   "
-                        f"{human_bytes(int(swap.get('used',0)))}/{human_bytes(int(swap.get('total',0)))}")
+                if swap_breakdown:
+                    for sw_entry in swap_breakdown:
+                        sw_name  = sw_entry["name"]        # "zRAM" atau "SWAP"
+                        sw_pct   = float(sw_entry["pct"])
+                        sw_used  = int(sw_entry["used"])
+                        sw_total = int(sw_entry["total"])
+                        label    = f"{sw_name:<4}"         # padding biar rata dengan RAM
+                        _ap(f"{ansi.c_bold()} {label}{ansi.c_reset()} {draw_bar(sw_pct)} {sw_pct:>5.1f}%   "
+                            f"{human_bytes(sw_used)}/{human_bytes(sw_total)}")
+                    # Total aggregate swap (semua device digabung)
+                    agg_total = swap_total.get("total", 0)
+                    agg_used  = swap_total.get("used",  0)
+                    agg_pct   = swap_total.get("pct",   0.0)
+                    if agg_total > 0:
+                        _ap(f"{ansi.c_bold()} {'Tot.':<4}{ansi.c_reset()} {draw_bar(agg_pct)} {agg_pct:>5.1f}%   "
+                            f"{ansi.c_dim()}{human_bytes(agg_used)}/{human_bytes(agg_total)} (all swap){ansi.c_reset()}")
                 else:
                     _ap(f"{ansi.c_bold()}SWAP {ansi.c_reset()} {ansi.c_dim()}(not available){ansi.c_reset()}")
 
