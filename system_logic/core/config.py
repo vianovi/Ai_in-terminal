@@ -37,6 +37,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "provider": "gemini",
         "model": "gemini-2.5-flash",
         "timeout_seconds": 12,
+        "socket_timeout_seconds": 0.6,
         "max_network_hosts": 1,
         "max_scan_ports": 12,
         "phone_default_region": "ID",
