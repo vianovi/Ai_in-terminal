@@ -39,6 +39,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "timeout_seconds": 12,
         "max_network_hosts": 1,
         "max_scan_ports": 12,
+        "phone_default_region": "ID",
         "hibp_api_key_env": "HIBP_API_KEY",
         "numverify_api_key_env": "NUMVERIFY_API_KEY",
     },
