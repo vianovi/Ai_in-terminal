@@ -117,7 +117,7 @@ def handle(argv: list[str], cfg: dict) -> int:
         try:
             path = _export_result(result, opts)
         except Exception as ex:
-            print_brief_error(f"Gagal export XRAY result: {ex}")
+            print_brief_error(f"Gagal export hasil XRAY: {ex}")
             return 2
         ui.print_export_success(str(path))
 

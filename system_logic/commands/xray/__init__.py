@@ -1,1 +1,1 @@
-"""XRAY terminal investigation command package."""
+"""Paket command investigasi terminal XRAY."""

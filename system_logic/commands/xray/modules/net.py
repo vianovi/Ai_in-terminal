@@ -36,7 +36,7 @@ def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> di
     }
     fn = handlers.get(subcommand)
     if fn is None:
-        return _error("Unknown net subcommand", f"Subcommand tidak dikenal: net {subcommand}")
+        return _error("Subcommand net tidak dikenal", f"Subcommand tidak dikenal: net {subcommand}")
     return fn(args, cfg)
 
 
@@ -76,7 +76,7 @@ def _max_ports(cfg: dict) -> int:
 
 def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing target", "Usage: xray net lookup <domain/ip>")
+        return _error("Target belum diisi", "Cara pakai: xray net lookup <domain/ip>")
     target = args[0].strip()
     warnings: list[str] = []
     findings: dict[str, Any] = {"target": target}
@@ -93,7 +93,7 @@ def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
     else:
         host = _validate_host(target)
         if not host:
-            return _error("Invalid target", f"Target bukan IP/hostname valid: {target}")
+            return _error("Target tidak valid", f"Target bukan IP/hostname valid: {target}")
         findings["host"] = host
         try:
             infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
@@ -104,7 +104,7 @@ def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
             warnings.append(f"DNS lookup gagal: {ex}")
 
     return _warn(
-        "Network Lookup",
+        "Lookup Jaringan",
         "Lookup memakai resolver lokal dan reverse lookup ringan.",
         findings,
         warnings,
@@ -113,17 +113,17 @@ def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _trace(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing target", "Usage: xray net trace <host>")
+        return _error("Target belum diisi", "Cara pakai: xray net trace <host>")
     target = args[0].strip()
     host = _target_single_host(target)
     if not host:
-        return _error("Invalid target", "Trace hanya menerima satu hostname/IP, bukan CIDR/range.")
+        return _error("Target tidak valid", "Trace hanya menerima satu hostname/IP, bukan CIDR/range.")
     if not shutil.which("traceroute"):
         return _warn(
-            "Network Trace",
+            "Trace Jaringan",
             "Traceroute tidak bisa dijalankan karena binary tidak tersedia.",
             {"target": host},
-            ["Binary traceroute tidak tersedia."],
+            ["Program traceroute tidak tersedia."],
         )
     try:
         proc = subprocess.run(
@@ -134,13 +134,13 @@ def _trace(args: list[str], cfg: dict) -> dict[str, Any]:
             check=False,
         )
     except Exception as ex:
-        return _error("Trace failed", f"Traceroute gagal: {ex}")
+        return _error("Trace gagal", f"Traceroute gagal: {ex}")
     lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
     warnings = []
     if proc.returncode != 0:
         warnings.append(proc.stderr.strip() or f"traceroute return code {proc.returncode}")
     return _warn(
-        "Network Trace",
+        "Trace Jaringan",
         "Traceroute dibatasi 12 hop, 1 probe per hop, dan timeout pendek.",
         {"target": host, "hops": lines[:20]},
         warnings,
@@ -149,11 +149,11 @@ def _trace(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing target", "Usage: xray net scan <host> [--ports 22,80,443]")
+        return _error("Target belum diisi", "Cara pakai: xray net scan <host> [--ports 22,80,443]")
     target = args[0].strip()
     host = _target_single_host(target)
     if not host:
-        return _error("Unsafe scan target", "XRAY v1 hanya mengizinkan scan single-host; CIDR/range luas ditolak.")
+        return _error("Target scan tidak aman", "XRAY v1 hanya mengizinkan scan satu host; CIDR/range luas ditolak.")
 
     ports, option_warnings = _parse_ports(args[1:], cfg)
     warnings = option_warnings
@@ -161,7 +161,7 @@ def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
     if resolve_warning:
         warnings.append(resolve_warning)
     if not resolved:
-        return _warn("Network Scan", "Target tidak bisa di-resolve.", {"target": host}, warnings)
+        return _warn("Scan Jaringan", "Target tidak bisa diresolusi.", {"target": host}, warnings)
 
     timeout = _timeout(cfg)
     started = time.monotonic()
@@ -171,16 +171,16 @@ def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
         rows.append(
             {
                 "port": port,
-                "service_hint": SERVICE_HINTS.get(port, "unknown"),
+                "service_hint": SERVICE_HINTS.get(port, "tidak diketahui"),
                 "state": state,
                 "latency_ms": latency_ms,
             }
         )
     elapsed = round(time.monotonic() - started, 3)
-    open_count = sum(1 for row in rows if row["state"] == "open")
+    open_count = sum(1 for row in rows if row["state"] == "terbuka")
     return _warn(
-        "Network Scan",
-        "Conservative single-host socket scan selesai; hanya common ports terbatas yang dicek.",
+        "Scan Jaringan",
+        "Scan socket konservatif untuk satu host selesai; hanya port umum terbatas yang dicek.",
         {
             "target": host,
             "resolved_address": resolved,
@@ -202,7 +202,7 @@ def _arp(args: list[str], cfg: dict) -> dict[str, Any]:
         if warning:
             warnings.append(warning)
     return _warn(
-        "ARP Table",
+        "Tabel ARP",
         "Snapshot tabel ARP/neighbour lokal; tidak mengirim paket scan.",
         {"entries_count": len(entries), "entries": entries[:80]},
         warnings,
@@ -216,14 +216,14 @@ def _monitor(args: list[str], cfg: dict) -> dict[str, Any]:
         counters = _proc_net_dev()
         if counters is None:
             return _warn(
-                "Network Monitor",
+                "Monitor Jaringan",
                 "Snapshot interface tidak tersedia.",
                 {},
                 ["psutil tidak tersedia dan /proc/net/dev tidak bisa dibaca."],
             )
         warnings.append("psutil tidak tersedia; memakai fallback /proc/net/dev.")
     return _warn(
-        "Network Monitor",
+        "Monitor Jaringan",
         "Snapshot counter interface lokal; bukan packet sniffing.",
         {"interfaces": counters},
         warnings,
@@ -292,11 +292,11 @@ def _parse_ports(args: list[str], cfg: dict) -> tuple[list[int], list[str]]:
             value = arg.split("=", 1)[1]
             i += 1
         else:
-            warnings.append(f"Option scan tidak dikenal dan diabaikan: {arg}")
+            warnings.append(f"Opsi scan tidak dikenal dan diabaikan: {arg}")
             i += 1
             continue
         if "-" in value:
-            warnings.append("Port range ditolak di XRAY v1; gunakan daftar port comma-separated.")
+            warnings.append("Range port ditolak di XRAY v1; gunakan daftar port yang dipisahkan koma.")
             continue
         parsed: list[int] = []
         for item in value.split(","):
@@ -311,7 +311,7 @@ def _parse_ports(args: list[str], cfg: dict) -> tuple[list[int], list[str]]:
                 warnings.append(f"Port di luar range diabaikan: {port}")
         max_ports = _max_ports(cfg)
         if len(parsed) > max_ports:
-            warnings.append(f"Port list dipotong ke {max_ports} port untuk menjaga scan konservatif.")
+            warnings.append(f"Daftar port dipotong ke {max_ports} port untuk menjaga scan konservatif.")
         if parsed:
             ports = sorted(set(parsed))[:max_ports]
     return ports, warnings
@@ -328,8 +328,8 @@ def _resolve_for_scan(host: str) -> tuple[str | None, str | None]:
             if address:
                 return address, None
     except socket.gaierror as ex:
-        return None, f"Resolve target gagal: {ex}"
-    return None, "Resolve target tidak menghasilkan alamat."
+        return None, f"Resolusi target gagal: {ex}"
+    return None, "Resolusi target tidak menghasilkan alamat."
 
 
 def _check_port(address: str, port: int, *, timeout: float) -> tuple[str, float | None]:
@@ -337,9 +337,9 @@ def _check_port(address: str, port: int, *, timeout: float) -> tuple[str, float 
     try:
         with socket.create_connection((address, port), timeout=timeout):
             latency = round((time.monotonic() - started) * 1000, 2)
-            return "open", latency
+            return "terbuka", latency
     except (ConnectionRefusedError, OSError, TimeoutError):
-        return "closed_or_filtered", None
+        return "tertutup_atau_terfilter", None
 
 
 def _read_proc_arp() -> list[dict[str, str]]:
@@ -368,7 +368,7 @@ def _read_proc_arp() -> list[dict[str, str]]:
 
 def _ip_neigh() -> tuple[list[dict[str, str]], str | None]:
     if not shutil.which("ip"):
-        return [], "Tidak ada /proc/net/arp entries dan binary ip tidak tersedia."
+        return [], "Tidak ada entry /proc/net/arp dan program ip tidak tersedia."
     try:
         proc = subprocess.run(["ip", "neigh", "show"], text=True, capture_output=True, timeout=5, check=False)
     except Exception as ex:
@@ -390,7 +390,7 @@ def _ip_neigh() -> tuple[list[dict[str, str]], str | None]:
                 row["mac"] = parts[idx + 1]
         row["state"] = parts[-1]
         entries.append(row)
-    warning = None if entries else (proc.stderr.strip() or "ip neigh tidak mengembalikan entries.")
+    warning = None if entries else (proc.stderr.strip() or "ip neigh tidak mengembalikan entry.")
     return entries, warning
 
 

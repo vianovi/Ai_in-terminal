@@ -18,7 +18,7 @@ def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> di
     }
     fn = handlers.get(subcommand)
     if fn is None:
-        return _error("Unknown steg subcommand", f"Subcommand tidak dikenal: steg {subcommand}")
+        return _error("Subcommand steg tidak dikenal", f"Subcommand tidak dikenal: steg {subcommand}")
     return fn(args, cfg)
 
 
@@ -44,17 +44,17 @@ def _warn(title: str, summary: str, findings: dict[str, Any], warnings: list[str
 
 def _path_arg(args: list[str], usage: str) -> tuple[Path | None, dict[str, Any] | None]:
     if not args:
-        return None, _error("Missing file", usage)
+        return None, _error("File belum diisi", usage)
     path = Path(args[0]).expanduser()
     if not path.exists():
-        return None, _error("File not found", f"File tidak ditemukan: {path}")
+        return None, _error("File tidak ditemukan", f"File tidak ditemukan: {path}")
     if not path.is_file():
-        return None, _error("Invalid file", f"Target bukan regular file: {path}")
+        return None, _error("File tidak valid", f"Target bukan regular file: {path}")
     return path, None
 
 
 def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray steg detect <file>")
+    path, err = _path_arg(args, "Cara pakai: xray steg detect <file>")
     if err:
         return err
     assert path is not None
@@ -65,10 +65,10 @@ def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
         from PIL import Image
     except Exception as ex:
         return _warn(
-            "Steg Detect",
+            "Deteksi Steg",
             "LSB detection tidak bisa berjalan karena Pillow tidak tersedia.",
             findings,
-            [f"Dependency Pillow tidak tersedia: {ex}"],
+            [f"Dependensi Pillow tidak tersedia: {ex}"],
         )
 
     try:
@@ -76,7 +76,7 @@ def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
             findings.update(_image_basic_info(img))
             findings["lsb_analysis"] = _lsb_analysis(img)
     except Exception as ex:
-        return _error("Image read failed", f"Gagal membaca image: {ex}")
+        return _error("Gagal membaca image", f"Gagal membaca image: {ex}")
 
     reveal_result = _safe_reveal(path)
     findings["stegano_reveal_probe"] = reveal_result
@@ -84,7 +84,7 @@ def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append("stegano.lsb.reveal menemukan payload teks. Perlakukan sebagai temuan potensial.")
 
     return _warn(
-        "Steg Detect",
+        "Deteksi Steg",
         "Deteksi v1 memakai statistik LSB ringan dan probe stegano tanpa mengubah file.",
         findings,
         warnings,
@@ -92,7 +92,7 @@ def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
 
 
 def _extract(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray steg extract <file>")
+    path, err = _path_arg(args, "Cara pakai: xray steg extract <file>")
     if err:
         return err
     assert path is not None
@@ -103,7 +103,7 @@ def _extract(args: list[str], cfg: dict) -> dict[str, Any]:
     elif not result.get("message_found"):
         warnings.append("Tidak ada pesan LSB teks yang berhasil diekstrak dengan stegano.")
     return _warn(
-        "Steg Extract",
+        "Ekstraksi Steg",
         "Ekstraksi mencoba membaca payload LSB teks secara aman tanpa mengubah file.",
         {"path": str(path), "extract": result},
         warnings,
@@ -112,27 +112,27 @@ def _extract(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
     if len(args) < 2:
-        return _error("Missing embed arguments", "Usage: xray steg embed <file> <message> [--output path]")
+        return _error("Argumen embed belum lengkap", "Cara pakai: xray steg embed <file> <message> [--output path]")
     source = Path(args[0]).expanduser()
     if not source.exists() or not source.is_file():
-        return _error("Invalid source file", f"Source image tidak valid: {source}")
+        return _error("Image sumber tidak valid", f"Image sumber tidak valid: {source}")
     output, message_parts, option_warnings = _parse_embed_args(source, args[1:])
     message = " ".join(message_parts).strip()
     if not message:
-        return _error("Missing message", "Pesan embed kosong.")
+        return _error("Pesan belum diisi", "Pesan embed kosong.")
     if output.resolve() == source.resolve():
-        return _error("Unsafe output", "XRAY tidak akan overwrite source image.")
+        return _error("Output tidak aman", "XRAY tidak akan overwrite image sumber.")
     if output.exists():
-        return _error("Output exists", f"Output sudah ada, pilih path lain: {output}")
+        return _error("Output sudah ada", f"Output sudah ada, pilih path lain: {output}")
 
     try:
         from stegano import lsb
     except Exception as ex:
         return _warn(
-            "Steg Embed",
+            "Embed Steg",
             "Embed tidak bisa berjalan karena dependency stegano tidak tersedia.",
             {"source": str(source), "output": str(output)},
-            [f"Dependency stegano tidak tersedia: {ex}"],
+            [f"Dependensi stegano tidak tersedia: {ex}"],
         )
 
     try:
@@ -140,14 +140,14 @@ def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
         output.parent.mkdir(parents=True, exist_ok=True)
         hidden.save(str(output))
     except Exception as ex:
-        return _error("Embed failed", f"Gagal embed pesan: {ex}")
+        return _error("Embed gagal", f"Gagal embed pesan: {ex}")
 
     warnings = option_warnings
     if output.suffix.lower() not in (".png", ".bmp"):
         warnings.append("Format lossless seperti PNG/BMP lebih aman untuk LSB steganography.")
     return _warn(
-        "Steg Embed",
-        "Pesan berhasil disisipkan ke file output baru; source tidak diubah.",
+        "Embed Steg",
+        "Pesan berhasil disisipkan ke file output baru; file sumber tidak diubah.",
         {
             "source": str(source),
             "output": str(output),
@@ -158,7 +158,7 @@ def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
 
 
 def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray steg meta <file>")
+    path, err = _path_arg(args, "Cara pakai: xray steg meta <file>")
     if err:
         return err
     assert path is not None
@@ -169,10 +169,10 @@ def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
         from PIL import Image
     except Exception as ex:
         return _warn(
-            "Steg Metadata",
+            "Metadata Steg",
             "Metadata image terbatas karena Pillow tidak tersedia.",
             findings,
-            [f"Dependency Pillow tidak tersedia: {ex}"],
+            [f"Dependensi Pillow tidak tersedia: {ex}"],
         )
 
     try:
@@ -182,7 +182,7 @@ def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
             if pil_info:
                 findings["pil_info"] = pil_info
     except Exception as ex:
-        return _error("Image read failed", f"Gagal membaca image: {ex}")
+        return _error("Gagal membaca image", f"Gagal membaca image: {ex}")
 
     exif_data, exif_warning = _read_exif(path)
     if exif_data:
@@ -191,7 +191,7 @@ def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append(exif_warning)
 
     return _warn(
-        "Steg Metadata",
+        "Metadata Steg",
         "Metadata image dibaca secara static tanpa mengubah file.",
         findings,
         warnings,
@@ -214,7 +214,7 @@ def _parse_embed_args(source: Path, args: list[str]) -> tuple[Path, list[str], l
             i += 1
             continue
         if arg.startswith("--"):
-            warnings.append(f"Option embed tidak dikenal dan diabaikan: {arg}")
+            warnings.append(f"Opsi embed tidak dikenal dan diabaikan: {arg}")
             i += 1
             continue
         message_parts.append(arg)
@@ -255,18 +255,18 @@ def _lsb_analysis(img: Any) -> dict[str, Any]:
         "blue": round(ones[2] / channel_totals, 4),
     }
     avg_distance = sum(abs(v - 0.5) for v in ratios.values()) / 3
-    suspicion = "low"
+    suspicion = "rendah"
     if avg_distance < 0.015 and total >= 10_000:
-        suspicion = "medium"
+        suspicion = "sedang"
     if avg_distance < 0.006 and total >= 50_000:
-        suspicion = "medium-high"
+        suspicion = "sedang-tinggi"
 
     return {
         "pixels_sampled": total,
         "channel_lsb_one_ratio": ratios,
         "average_distance_from_half": round(avg_distance, 5),
         "heuristic_suspicion": suspicion,
-        "note": "LSB statistics are hints, not proof.",
+        "note": "Statistik LSB adalah petunjuk, bukan bukti pasti.",
     }
 
 
@@ -274,7 +274,7 @@ def _safe_reveal(path: Path) -> dict[str, Any]:
     try:
         from stegano import lsb
     except Exception as ex:
-        return {"status": "dependency_missing", "message_found": False, "error": f"Dependency stegano tidak tersedia: {ex}"}
+        return {"status": "dependency_missing", "message_found": False, "error": f"Dependensi stegano tidak tersedia: {ex}"}
     try:
         message = lsb.reveal(str(path))
     except Exception as ex:
@@ -293,7 +293,7 @@ def _read_exif(path: Path) -> tuple[dict[str, str], str | None]:
     try:
         import exifread
     except Exception as ex:
-        return {}, f"Dependency exifread tidak tersedia; EXIF detail dilewati: {ex}"
+        return {}, f"Dependensi exifread tidak tersedia; detail EXIF dilewati: {ex}"
     try:
         with path.open("rb") as f:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

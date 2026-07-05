@@ -1,10 +1,10 @@
-# XRAY Known Limitations
+# Limitasi XRAY
 
-- Public OSINT lookups depend on network availability and third-party service behavior.
-- HIBP breach lookup requires `HIBP_API_KEY`; without it, XRAY reports readiness only.
-- Spam reputation for phone numbers is not implemented in v1 because it requires a dedicated provider and clear abuse controls.
-- `binwalk` is detected but not run by default in v1.
-- LSB steganography detection is heuristic and not proof of hidden content.
-- Network scan is intentionally limited to single-host/common-port checks.
-- `net monitor` is a snapshot of local counters, not packet capture.
-- AI interpretation requires a configured Gemini API key and supported XRAY provider.
+- Lookup OSINT publik bergantung pada ketersediaan jaringan dan perilaku layanan pihak ketiga.
+- Lookup breach HIBP membutuhkan `HIBP_API_KEY`; tanpa key, XRAY hanya melaporkan kesiapan.
+- Reputasi spam nomor telepon belum diimplementasikan di v1 karena butuh provider khusus dan review abuse control.
+- `binwalk` hanya dideteksi, tidak dijalankan default di v1.
+- Deteksi steganografi LSB bersifat heuristik dan bukan bukti pasti adanya hidden content.
+- Scan jaringan sengaja dibatasi ke pengecekan satu host dan port umum.
+- `net monitor` adalah snapshot counter lokal, bukan packet capture.
+- Interpretasi AI membutuhkan API key Gemini dan provider XRAY yang didukung.

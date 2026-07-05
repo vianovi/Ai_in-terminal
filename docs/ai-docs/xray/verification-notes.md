@@ -1,6 +1,6 @@
-# XRAY Verification Notes
+# Catatan Verifikasi XRAY
 
-Verified locally during implementation:
+Diverifikasi lokal saat implementasi:
 
 - `./ai-term xray --help`
 - `./ai-term xray file hash /tmp/xray-safe-sample.txt`
@@ -18,13 +18,13 @@ Verified locally during implementation:
 - `./ai-term xray osint web https://example.com`
 - `./ai-term xray osint domain example.com`
 
-Regression checks:
+Regression check:
 
-- `./ai-term --help` prints root help and returns exit code 2, matching existing dispatcher behavior.
-- `./ai-term ask --help` returns 0.
-- `./ai-term cmd --help` returns 0.
-- `./ai-term ai help` returns 0.
+- `./ai-term --help` mencetak root help dan mengembalikan exit code 2, sesuai perilaku dispatcher existing.
+- `./ai-term ask --help` mengembalikan 0.
+- `./ai-term cmd --help` mengembalikan 0.
+- `./ai-term ai help` mengembalikan 0.
 
-Pre-existing unrelated issue:
+Issue existing yang tidak terkait:
 
-- `./ai-term toolkit help` raises `ModuleNotFoundError` because `system_logic.commands.toolkit` is absent in the current tree. XRAY does not modify toolkit.
+- `./ai-term toolkit help` memunculkan `ModuleNotFoundError` karena `system_logic.commands.toolkit` tidak ada di tree saat ini. XRAY tidak mengubah toolkit.

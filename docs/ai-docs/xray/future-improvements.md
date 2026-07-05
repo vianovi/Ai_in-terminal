@@ -1,8 +1,8 @@
-# XRAY Future Improvements
+# Pengembangan XRAY Berikutnya
 
-- Add provider adapters beyond Gemini for AI interpretation.
-- Add optional PDF/HTML report export.
-- Add richer CTF helpers for common image/file forensic workflows.
-- Add opt-in provider support for phone reputation after clear privacy/safety review.
-- Add deeper file structure inspection behind an explicit non-default flag.
-- Add more unit tests around OSINT parsing, export paths, and optional dependency fallbacks.
+- Tambah adapter provider selain Gemini untuk interpretasi AI.
+- Tambah ekspor report PDF/HTML opsional.
+- Tambah helper CTF yang lebih kaya untuk workflow forensik image/file.
+- Tambah dukungan provider reputasi nomor telepon setelah review privacy/safety yang jelas.
+- Tambah inspeksi struktur file lebih dalam di balik flag eksplisit non-default.
+- Tambah unit test untuk parsing OSINT, path export, dan fallback dependency opsional.

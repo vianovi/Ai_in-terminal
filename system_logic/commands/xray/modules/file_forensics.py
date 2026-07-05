@@ -23,7 +23,7 @@ def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> di
     }
     fn = handlers.get(subcommand)
     if fn is None:
-        return _error("Unknown file subcommand", f"Subcommand tidak dikenal: file {subcommand}")
+        return _error("Subcommand file tidak dikenal", f"Subcommand tidak dikenal: file {subcommand}")
     return fn(args, cfg)
 
 
@@ -39,24 +39,24 @@ def _error(title: str, message: str) -> dict[str, Any]:
 
 def _path_arg(args: list[str], usage: str) -> tuple[Path | None, dict[str, Any] | None]:
     if not args:
-        return None, _error("Missing file", usage)
+        return None, _error("File belum diisi", usage)
     path = Path(args[0]).expanduser()
     if not path.exists():
-        return None, _error("File not found", f"File tidak ditemukan: {path}")
+        return None, _error("File tidak ditemukan", f"File tidak ditemukan: {path}")
     if not path.is_file():
-        return None, _error("Invalid file", f"Target bukan regular file: {path}")
+        return None, _error("File tidak valid", f"Target bukan regular file: {path}")
     return path, None
 
 
 def _hash(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray file hash <file>")
+    path, err = _path_arg(args, "Cara pakai: xray file hash <file>")
     if err:
         return err
     assert path is not None
     digest = _hash_file(path)
     return {
         "status": "ok",
-        "title": "File Hash",
+        "title": "Hash File",
         "target": str(path),
         "summary": "Hash file dihitung secara streaming tanpa mengeksekusi file.",
         "findings": {
@@ -70,7 +70,7 @@ def _hash(args: list[str], cfg: dict) -> dict[str, Any]:
 
 
 def _strings(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray file strings <file> [--min-len N] [--limit N]")
+    path, err = _path_arg(args, "Cara pakai: xray file strings <file> [--min-len N] [--limit N]")
     if err:
         return err
     assert path is not None
@@ -80,9 +80,9 @@ def _strings(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append(f"File dibaca sebagian untuk strings: maksimum {MAX_STRING_BYTES} bytes.")
     return {
         "status": "warn" if warnings else "ok",
-        "title": "File Strings",
+        "title": "Strings File",
         "target": str(path),
-        "summary": "Readable strings diekstrak langsung dari bytes file.",
+        "summary": "String terbaca diekstrak langsung dari bytes file.",
         "findings": {
             "path": str(path),
             "size_bytes": path.stat().st_size,
@@ -96,7 +96,7 @@ def _strings(args: list[str], cfg: dict) -> dict[str, Any]:
 
 
 def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray file entropy <file>")
+    path, err = _path_arg(args, "Cara pakai: xray file entropy <file>")
     if err:
         return err
     assert path is not None
@@ -107,9 +107,9 @@ def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
     assessment = _entropy_assessment(entropy)
     return {
         "status": "warn" if warnings else "ok",
-        "title": "File Entropy",
+        "title": "Entropy File",
         "target": str(path),
-        "summary": "Shannon entropy dihitung secara static; nilai tinggi bisa menandakan kompresi/enkripsi/packing.",
+        "summary": "Shannon entropy dihitung secara statis; nilai tinggi bisa menandakan kompresi/enkripsi/packing.",
         "findings": {
             "path": str(path),
             "size_bytes": path.stat().st_size,
@@ -122,7 +122,7 @@ def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
 
 
 def _analyze(args: list[str], cfg: dict) -> dict[str, Any]:
-    path, err = _path_arg(args, "Usage: xray file analyze <file>")
+    path, err = _path_arg(args, "Cara pakai: xray file analyze <file>")
     if err:
         return err
     assert path is not None
@@ -154,15 +154,15 @@ def _analyze(args: list[str], cfg: dict) -> dict[str, Any]:
         "optional_tools": {
             "python_magic": _has_python_magic(),
             "binwalk": bool(shutil.which("binwalk")),
-            "binwalk_note": "Detected only; deep binwalk scan is not run by default in XRAY v1.",
+            "binwalk_note": "Hanya dideteksi; scan binwalk mendalam tidak berjalan default di XRAY v1.",
         },
     }
 
     return {
         "status": "warn" if warnings else "ok",
-        "title": "File Analysis",
+        "title": "Analisis File",
         "target": str(path),
-        "summary": "Static file analysis selesai tanpa mengeksekusi file.",
+        "summary": "Analisis statis file selesai tanpa mengeksekusi file.",
         "findings": findings,
         "warnings": warnings,
         "recommendations": [
@@ -210,30 +210,30 @@ def _has_python_magic() -> bool:
 
 def _magic_bytes_guess(path: Path) -> str:
     signatures = [
-        (b"\x89PNG\r\n\x1a\n", "PNG image"),
-        (b"\xff\xd8\xff", "JPEG image"),
-        (b"GIF87a", "GIF image"),
-        (b"GIF89a", "GIF image"),
-        (b"%PDF", "PDF document"),
-        (b"PK\x03\x04", "ZIP archive / Office document / JAR"),
-        (b"\x7fELF", "ELF executable/shared object"),
-        (b"MZ", "Windows PE executable"),
-        (b"Rar!\x1a\x07", "RAR archive"),
-        (b"7z\xbc\xaf\x27\x1c", "7-Zip archive"),
+        (b"\x89PNG\r\n\x1a\n", "image PNG"),
+        (b"\xff\xd8\xff", "image JPEG"),
+        (b"GIF87a", "image GIF"),
+        (b"GIF89a", "image GIF"),
+        (b"%PDF", "dokumen PDF"),
+        (b"PK\x03\x04", "arsip ZIP / dokumen Office / JAR"),
+        (b"\x7fELF", "executable/shared object ELF"),
+        (b"MZ", "executable Windows PE"),
+        (b"Rar!\x1a\x07", "arsip RAR"),
+        (b"7z\xbc\xaf\x27\x1c", "arsip 7-Zip"),
     ]
     try:
         with path.open("rb") as f:
             head = f.read(16)
     except Exception:
-        return "unknown"
+        return "tidak diketahui"
     for sig, label in signatures:
         if head.startswith(sig):
             return label
     if not head:
-        return "empty file"
+        return "file kosong"
     if all(32 <= b <= 126 or b in (9, 10, 13) for b in head):
-        return "text-like"
-    return "unknown"
+        return "mirip teks"
+    return "tidak diketahui"
 
 
 def _entropy_file(path: Path) -> tuple[float, int, bool]:
@@ -264,11 +264,11 @@ def _entropy_file(path: Path) -> tuple[float, int, bool]:
 
 def _entropy_assessment(value: float) -> str:
     if value >= 7.5:
-        return "high; may be compressed, encrypted, or packed"
+        return "tinggi; mungkin terkompresi, terenkripsi, atau packed"
     if value >= 6.5:
-        return "moderate-high"
+        return "sedang-tinggi"
     if value <= 1.0:
-        return "very low; repetitive or empty-like"
+        return "sangat rendah; repetitif atau mirip kosong"
     return "normal"
 
 
@@ -297,8 +297,8 @@ def _parse_strings_options(args: list[str]) -> tuple[int, int, list[str]]:
                 i += 1
                 continue
         except ValueError:
-            warnings.append(f"Option strings tidak valid dan diabaikan: {arg}")
-        warnings.append(f"Option strings tidak dikenal dan diabaikan: {arg}")
+            warnings.append(f"Opsi strings tidak valid dan diabaikan: {arg}")
+        warnings.append(f"Opsi strings tidak dikenal dan diabaikan: {arg}")
         i += 1
     return min_len, limit, warnings
 

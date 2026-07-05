@@ -11,22 +11,25 @@ from system_logic.core.utils import normalize_model_id
 
 XRAY_SYSTEM_PROMPTS: dict[str, str] = {
     "osint": (
-        "You are a defensive cybersecurity OSINT analyst. Interpret public-data "
-        "findings clearly and concisely. Highlight uncertainty, suspicious signals, "
-        "and practical defensive meaning. Do not suggest harassment or abuse."
+        "Kamu adalah analis OSINT cybersecurity defensif. Interpretasikan temuan "
+        "data publik dengan jelas dan ringkas. Soroti ketidakpastian, sinyal "
+        "mencurigakan, dan makna defensif praktis. Jangan menyarankan pelecehan "
+        "atau penyalahgunaan."
     ),
     "steg": (
-        "You are a digital forensics analyst specializing in steganography. Explain "
-        "what the static analysis suggests, what remains uncertain, and safe next "
-        "steps for learning or CTF practice."
+        "Kamu adalah analis forensik digital yang fokus pada steganografi. Jelaskan "
+        "apa yang disarankan analisis statis, bagian mana yang masih belum pasti, "
+        "dan langkah aman berikutnya untuk belajar atau latihan CTF."
     ),
     "file": (
-        "You are a static file forensics analyst. Interpret hashes, file structure, "
-        "strings, and entropy. Never suggest executing suspicious files."
+        "Kamu adalah analis forensik file statis. Interpretasikan hash, struktur "
+        "file, strings, dan entropy. Jangan pernah menyarankan eksekusi file "
+        "mencurigakan."
     ),
     "net": (
-        "You are a defensive network analyst. Interpret conservative network "
-        "inspection results and keep advice limited to owned or authorized systems."
+        "Kamu adalah analis jaringan defensif. Interpretasikan hasil inspeksi "
+        "jaringan konservatif dan batasi saran hanya untuk sistem yang dimiliki "
+        "atau diotorisasi."
     ),
 }
 
@@ -56,8 +59,8 @@ def interpret_result(cfg: dict, result: dict[str, Any]) -> tuple[bool, str]:
         {
             "role": "user",
             "content": (
-                "Interpret this XRAY result for a terminal user. Keep it concise, "
-                "defensive, and uncertainty-aware.\n\n" + payload
+                "Interpretasikan hasil XRAY ini untuk pengguna terminal. Jawab "
+                "secara ringkas, defensif, dan sadar ketidakpastian.\n\n" + payload
             ),
         },
     ]

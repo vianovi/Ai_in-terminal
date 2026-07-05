@@ -24,31 +24,105 @@ from system_logic.terminal.ansi import (
 
 MODULE_HELP: dict[str, list[tuple[str, str]]] = {
     "osint": [
-        ("ip <address>", "Public IP geolocation and ASN hints"),
-        ("domain <domain>", "DNS and WHOIS-style public domain summary"),
-        ("email <email>", "Breach-check readiness and safe email metadata"),
-        ("web <url>", "HTTP headers and basic web security hints"),
-        ("phone <number>", "Phone format, country, and carrier metadata"),
+        ("ip <address>", "Geolokasi IP publik dan petunjuk ASN"),
+        ("domain <domain>", "Ringkasan DNS dan WHOIS domain publik"),
+        ("email <email>", "Metadata email aman dan kesiapan cek breach"),
+        ("web <url>", "Header HTTP dan petunjuk keamanan web dasar"),
+        ("phone <number>", "Format nomor, negara, dan metadata operator"),
     ],
     "steg": [
-        ("detect <file>", "Light LSB/statistical steganography hints"),
-        ("extract <file>", "Try safe LSB text extraction"),
-        ("embed <file> <message>", "Write a new image with an embedded message"),
-        ("meta <file>", "Image metadata and EXIF inspection"),
+        ("detect <file>", "Petunjuk steganografi ringan berbasis LSB/statistik"),
+        ("extract <file>", "Coba ekstraksi teks LSB secara aman"),
+        ("embed <file> <message>", "Tulis image baru dengan pesan tersembunyi"),
+        ("meta <file>", "Inspeksi metadata image dan EXIF"),
     ],
     "file": [
-        ("analyze <file>", "Static file type, size, hashes, entropy, strings"),
-        ("hash <file>", "Generate MD5, SHA1, and SHA256"),
-        ("strings <file>", "Extract readable strings from bytes"),
-        ("entropy <file>", "Calculate Shannon entropy"),
+        ("analyze <file>", "Analisis statis tipe, ukuran, hash, entropy, strings"),
+        ("hash <file>", "Buat hash MD5, SHA1, dan SHA256"),
+        ("strings <file>", "Ekstrak string terbaca dari bytes file"),
+        ("entropy <file>", "Hitung Shannon entropy"),
     ],
     "net": [
-        ("lookup <domain/ip>", "DNS and reverse lookup summary"),
-        ("trace <host>", "Conservative traceroute wrapper if available"),
-        ("scan <host>", "Conservative common-port socket scan"),
-        ("arp", "Read local ARP/neighbour table"),
-        ("monitor", "Local interface counters snapshot"),
+        ("lookup <domain/ip>", "Ringkasan DNS dan reverse lookup"),
+        ("trace <host>", "Traceroute konservatif jika tersedia"),
+        ("scan <host>", "Scan socket konservatif pada port umum"),
+        ("arp", "Baca tabel ARP/neighbour lokal"),
+        ("monitor", "Snapshot counter interface lokal"),
     ],
+}
+
+FIELD_LABELS = {
+    "address": "alamat",
+    "addresses": "alamat",
+    "args": "argumen",
+    "assessment": "penilaian",
+    "bytes_analyzed": "bytes dianalisis",
+    "bytes_recv": "bytes diterima",
+    "bytes_sent": "bytes dikirim",
+    "country": "negara",
+    "country_code": "kode negara",
+    "country_or_area": "negara/area",
+    "creation_date": "tanggal dibuat",
+    "dns_records": "record DNS",
+    "elapsed_seconds": "durasi detik",
+    "errors": "error",
+    "expiry_date": "tanggal kedaluwarsa",
+    "extension": "ekstensi",
+    "extension_guess": "tebakan ekstensi",
+    "file": "file",
+    "final_url": "URL akhir",
+    "findings": "temuan",
+    "format": "format",
+    "height": "tinggi",
+    "host": "host",
+    "input": "input",
+    "international": "format internasional",
+    "is_global": "IP global",
+    "is_loopback": "loopback",
+    "is_multicast": "multicast",
+    "is_private": "IP privat",
+    "latency_ms": "latency ms",
+    "limit": "batas",
+    "magic_bytes_guess": "tebakan magic bytes",
+    "message_found": "pesan ditemukan",
+    "message_length": "panjang pesan",
+    "message_preview": "preview pesan",
+    "min_length": "panjang minimum",
+    "name": "nama",
+    "name_servers": "name server",
+    "open_count": "jumlah terbuka",
+    "optional_tools": "tool opsional",
+    "packets_recv": "paket diterima",
+    "packets_sent": "paket dikirim",
+    "path": "path",
+    "pil_info": "info PIL",
+    "port": "port",
+    "ports_checked": "port dicek",
+    "public_geo": "geolokasi publik",
+    "recommendations": "catatan",
+    "region": "region",
+    "registrar": "registrar",
+    "resolved_address": "alamat hasil resolusi",
+    "results": "hasil",
+    "returned_count": "jumlah dikembalikan",
+    "reverse": "reverse lookup",
+    "scheme": "scheme",
+    "security_headers": "security header",
+    "service_hint": "petunjuk service",
+    "size_bytes": "ukuran bytes",
+    "source": "sumber",
+    "status_code": "kode status",
+    "state": "status port",
+    "strings_sample": "contoh strings",
+    "target": "target",
+    "technology_hints": "petunjuk teknologi",
+    "timezones": "zona waktu",
+    "type": "tipe",
+    "updated_date": "tanggal update",
+    "valid": "valid",
+    "version": "versi",
+    "warnings": "peringatan",
+    "width": "lebar",
 }
 
 
@@ -56,26 +130,26 @@ def print_help() -> None:
     cols, _ = term_size()
     w = min(cols, 110)
     lines = [
-        f"{tag('SILI', c_cyan())} {tag('XRAY', c_yellow())} {c_dim()}digital investigation toolkit{c_reset()}",
+        f"{tag('SILI', c_cyan())} {tag('XRAY', c_yellow())} {c_dim()}alat investigasi digital terminal{c_reset()}",
         "",
-        wrap("Usage:", width=w),
+        wrap("Cara pakai:", width=w),
         "  xray [module] [subcommand] [target] [--options]",
         "",
-        wrap("Global flags:", width=w),
-        "  --help, -h              Show help",
-        "  --pretty                Render a slightly richer terminal view",
-        "  --export [path]         Export result as .json or .txt",
-        "  --export-format json|txt  Format to use when export path has no extension",
-        "  --ai                    Interpret result with configured API model",
+        wrap("Flag global:", width=w),
+        "  --help, -h              Tampilkan bantuan",
+        "  --pretty                Tampilkan output terminal yang lebih rapi",
+        "  --export [path]         Ekspor hasil sebagai .json atau .txt",
+        "  --export-format json|txt  Format saat path export tidak punya ekstensi",
+        "  --ai                    Interpretasi hasil dengan model API yang dikonfigurasi",
         "",
-        wrap("Modules:", width=w),
+        wrap("Modul:", width=w),
     ]
     for name, commands in MODULE_HELP.items():
         lines.append(f"  {name:<8} {commands[0][1]}")
     lines.extend(
         [
             "",
-            wrap("Examples:", width=w),
+            wrap("Contoh:", width=w),
             "  xray osint ip 8.8.8.8",
             "  xray osint web https://example.com --pretty",
             "  xray file hash sample.bin --export",
@@ -83,8 +157,8 @@ def print_help() -> None:
             "  xray steg meta image.png",
             "  xray net scan 127.0.0.1",
             "",
-            wrap("Safety:", width=w),
-            "  Use XRAY only for learning, CTF practice, local files, and authorized targets.",
+            wrap("Keamanan:", width=w),
+            "  Gunakan XRAY hanya untuk belajar, latihan CTF, file lokal, dan target yang kamu miliki/diizinkan.",
         ]
     )
     print("\n".join(lines))
@@ -96,7 +170,7 @@ def print_module_help(module: str) -> None:
         unknown_module(module)
         return
 
-    print_info(f"Usage: xray {module} <subcommand> [target] [--options]")
+    print_info(f"Cara pakai: xray {module} <subcommand> [target] [--options]")
     print("")
     for usage, desc in commands:
         print(f"  {usage:<28} {desc}")
@@ -132,35 +206,35 @@ def print_result(result: dict[str, Any], *, pretty: bool = False) -> None:
     findings = result.get("findings")
     if isinstance(findings, dict) and findings:
         print("")
-        print(f"{c_bold()}Findings{c_reset()}")
+        print(f"{c_bold()}Temuan{c_reset()}")
         for key, value in findings.items():
             _print_value(key, value, width=width)
 
     warnings = result.get("warnings")
     if isinstance(warnings, list) and warnings:
         print("")
-        print(f"{c_bold()}Warnings{c_reset()}")
+        print(f"{c_bold()}Peringatan{c_reset()}")
         for item in warnings:
             print(wrap(f"- {item}", width=width))
 
     errors = result.get("errors")
     if isinstance(errors, list) and errors:
         print("")
-        print(f"{c_bold()}Errors{c_reset()}")
+        print(f"{c_bold()}Error{c_reset()}")
         for item in errors:
             print(wrap(f"- {item}", width=width))
 
     recommendations = result.get("recommendations")
     if isinstance(recommendations, list) and recommendations:
         print("")
-        print(f"{c_bold()}Notes{c_reset()}")
+        print(f"{c_bold()}Catatan{c_reset()}")
         for item in recommendations:
             print(wrap(f"- {item}", width=width))
 
 
 def _print_value(key: str, value: Any, *, width: int, indent: int = 2) -> None:
     pad = " " * indent
-    label = str(key).replace("_", " ")
+    label = FIELD_LABELS.get(str(key), str(key).replace("_", " "))
     if isinstance(value, dict):
         print(f"{pad}{c_dim()}{label}:{c_reset()}")
         for child_key, child_value in value.items():
@@ -173,11 +247,14 @@ def _print_value(key: str, value: Any, *, width: int, indent: int = 2) -> None:
             return
         for item in value:
             if isinstance(item, dict):
-                print(f"{pad}  - {json.dumps(item, ensure_ascii=False, sort_keys=True)}")
+                print(f"{pad}  -")
+                for child_key, child_value in item.items():
+                    _print_value(str(child_key), child_value, width=width, indent=indent + 4)
             else:
                 print(wrap(f"{pad}  - {item}", width=width))
         return
-    print(wrap(f"{pad}{c_dim()}{label:<18}{c_reset()} : {value}", width=width))
+    display_value = "-" if value is None else value
+    print(wrap(f"{pad}{c_dim()}{label:<18}{c_reset()} : {display_value}", width=width))
 
 
 def result_to_text(result: dict[str, Any]) -> str:
@@ -188,22 +265,22 @@ def result_to_text(result: dict[str, Any]) -> str:
     if result.get("target") is not None:
         lines.append(f"Target: {result.get('target')}")
     if result.get("generated_at"):
-        lines.append(f"Generated: {result.get('generated_at')}")
+        lines.append(f"Dibuat: {result.get('generated_at')}")
     if result.get("summary"):
-        lines.extend(["", "Summary", str(result.get("summary"))])
+        lines.extend(["", "Ringkasan", str(result.get("summary"))])
     if isinstance(result.get("findings"), dict):
-        lines.extend(["", "Findings"])
+        lines.extend(["", "Temuan"])
         _append_text_value(lines, result["findings"], indent=0)
     if isinstance(result.get("warnings"), list) and result["warnings"]:
-        lines.extend(["", "Warnings"])
+        lines.extend(["", "Peringatan"])
         for item in result["warnings"]:
             lines.append(f"- {item}")
     if isinstance(result.get("errors"), list) and result["errors"]:
-        lines.extend(["", "Errors"])
+        lines.extend(["", "Error"])
         for item in result["errors"]:
             lines.append(f"- {item}")
     if isinstance(result.get("recommendations"), list) and result["recommendations"]:
-        lines.extend(["", "Notes"])
+        lines.extend(["", "Catatan"])
         for item in result["recommendations"]:
             lines.append(f"- {item}")
     return "\n".join(lines).rstrip() + "\n"
@@ -230,14 +307,14 @@ def _append_text_value(lines: list[str], value: Any, *, indent: int) -> None:
 
 
 def print_export_success(path: str) -> None:
-    print_success(f"XRAY result exported: {path}")
+    print_success(f"Hasil XRAY berhasil diexport: {path}")
 
 
 def print_ai_analysis(text: str) -> None:
     print("")
-    print(f"{c_bold()}AI interpretation{c_reset()}")
+    print(f"{c_bold()}Interpretasi AI{c_reset()}")
     print(wrap((text or "").strip(), width=min(term_size()[0], 120)))
 
 
 def print_ai_warning(text: str) -> None:
-    print_warn(f"AI interpretation skipped: {text}")
+    print_warn(f"Interpretasi AI dilewati: {text}")

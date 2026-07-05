@@ -34,7 +34,7 @@ class XrayBasicTests(unittest.TestCase):
         result = net.run("scan", ["192.168.1.0/24"], {}, {})
 
         self.assertEqual(result["status"], "error")
-        self.assertIn("single-host", result["summary"])
+        self.assertIn("satu host", result["summary"])
 
 
 if __name__ == "__main__":

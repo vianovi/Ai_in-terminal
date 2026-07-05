@@ -28,7 +28,7 @@ def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> di
     }
     fn = handlers.get(subcommand)
     if fn is None:
-        return _error("Unknown OSINT subcommand", f"Subcommand tidak dikenal: osint {subcommand}")
+        return _error("Subcommand OSINT tidak dikenal", f"Subcommand tidak dikenal: osint {subcommand}")
     return fn(args, cfg)
 
 
@@ -61,14 +61,14 @@ def _warn_result(title: str, summary: str, findings: dict[str, Any], warnings: l
 
 def _ip(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing IP address", "Usage: xray osint ip <address>")
+        return _error("Alamat IP belum diisi", "Cara pakai: xray osint ip <address>")
     target = args[0].strip()
     warnings: list[str] = []
 
     try:
         ip = ipaddress.ip_address(target)
     except ValueError:
-        return _error("Invalid IP address", f"Target bukan IP valid: {target}")
+        return _error("Alamat IP tidak valid", f"Target bukan IP valid: {target}")
 
     findings: dict[str, Any] = {
         "address": str(ip),
@@ -133,8 +133,8 @@ def _ip(args: list[str], cfg: dict) -> dict[str, Any]:
             warnings.append(f"Lookup ip-api.com gagal: {ex}")
 
     return _warn_result(
-        "IP OSINT",
-        "Public IP summary selesai dengan data lokal dan lookup publik jika tersedia.",
+        "OSINT IP",
+        "Ringkasan IP publik selesai dengan data lokal dan lookup publik jika tersedia.",
         findings,
         warnings,
     )
@@ -142,10 +142,10 @@ def _ip(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _domain(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing domain", "Usage: xray osint domain <domain>")
+        return _error("Domain belum diisi", "Cara pakai: xray osint domain <domain>")
     domain = _normalize_domain(args[0])
     if not domain:
-        return _error("Invalid domain", f"Domain tidak valid: {args[0]}")
+        return _error("Domain tidak valid", f"Domain tidak valid: {args[0]}")
 
     warnings: list[str] = []
     findings: dict[str, Any] = {"domain": domain}
@@ -170,8 +170,8 @@ def _domain(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append(whois_warning)
 
     return _warn_result(
-        "Domain OSINT",
-        "Domain summary memakai DNS lokal/publik dan WHOIS jika tersedia.",
+        "OSINT Domain",
+        "Ringkasan domain memakai DNS lokal/publik dan WHOIS jika tersedia.",
         findings,
         warnings,
     )
@@ -179,15 +179,15 @@ def _domain(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _email(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing email", "Usage: xray osint email <email>")
+        return _error("Email belum diisi", "Cara pakai: xray osint email <email>")
     raw = args[0].strip()
     parsed = email.utils.parseaddr(raw)[1]
     if not parsed or "@" not in parsed:
-        return _error("Invalid email", f"Email tidak valid: {raw}")
+        return _error("Email tidak valid", f"Email tidak valid: {raw}")
     local, domain = parsed.rsplit("@", 1)
     normalized_domain = _normalize_domain(domain)
     if not local or not normalized_domain:
-        return _error("Invalid email", f"Email tidak valid: {raw}")
+        return _error("Email tidak valid", f"Email tidak valid: {raw}")
 
     warnings: list[str] = []
     findings: dict[str, Any] = {
@@ -215,8 +215,8 @@ def _email(args: list[str], cfg: dict) -> dict[str, Any]:
             warnings.append("Email muncul di hasil breach HIBP. Perlakukan sebagai data sensitif.")
 
     return _warn_result(
-        "Email OSINT",
-        "Email summary selesai. Breach lookup hanya berjalan jika API key tersedia.",
+        "OSINT Email",
+        "Ringkasan email selesai. Lookup breach hanya berjalan jika API key tersedia.",
         findings,
         warnings,
     )
@@ -224,12 +224,12 @@ def _email(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _web(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing URL", "Usage: xray osint web <url>")
+        return _error("URL belum diisi", "Cara pakai: xray osint web <url>")
     raw_url = args[0].strip()
     url = raw_url if "://" in raw_url else f"https://{raw_url}"
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        return _error("Invalid URL", f"URL tidak valid: {raw_url}")
+        return _error("URL tidak valid", f"URL tidak valid: {raw_url}")
 
     warnings: list[str] = []
     findings: dict[str, Any] = {
@@ -256,8 +256,8 @@ def _web(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append(f"HTTP header lookup gagal: {ex}")
 
     return _warn_result(
-        "Web OSINT",
-        "Web summary memakai request HTTP ringan untuk membaca header dan sinyal dasar.",
+        "OSINT Web",
+        "Ringkasan web memakai request HTTP ringan untuk membaca header dan sinyal dasar.",
         findings,
         warnings,
     )
@@ -265,7 +265,7 @@ def _web(args: list[str], cfg: dict) -> dict[str, Any]:
 
 def _phone(args: list[str], cfg: dict) -> dict[str, Any]:
     if not args:
-        return _error("Missing phone number", "Usage: xray osint phone <number>")
+        return _error("Nomor telepon belum diisi", "Cara pakai: xray osint phone <number>")
     raw = args[0].strip()
     warnings: list[str] = []
     findings: dict[str, Any] = {"input": raw}
@@ -275,10 +275,10 @@ def _phone(args: list[str], cfg: dict) -> dict[str, Any]:
         from phonenumbers import carrier, geocoder, timezone
     except Exception as ex:
         return _warn_result(
-            "Phone OSINT",
-            "Phone parsing tidak bisa dijalankan karena dependency opsional hilang.",
+            "OSINT Nomor Telepon",
+            "Parsing nomor telepon tidak bisa dijalankan karena dependency opsional hilang.",
             findings,
-            [f"Dependency phonenumbers tidak tersedia: {ex}"],
+            [f"Dependensi phonenumbers tidak tersedia: {ex}"],
         )
 
     xray_cfg = cfg.get("xray", {}) if isinstance(cfg.get("xray"), dict) else {}
@@ -286,7 +286,7 @@ def _phone(args: list[str], cfg: dict) -> dict[str, Any]:
     try:
         parsed = phonenumbers.parse(raw, None if raw.startswith("+") else default_region)
     except Exception as ex:
-        return _error("Invalid phone number", f"Nomor tidak bisa diparse: {ex}")
+        return _error("Nomor telepon tidak valid", f"Nomor tidak bisa diparse: {ex}")
 
     number_type = phonenumbers.number_type(parsed)
     type_name = _phone_type_name(phonenumbers, number_type)
@@ -312,8 +312,8 @@ def _phone(args: list[str], cfg: dict) -> dict[str, Any]:
         warnings.append("Nomor tidak valid menurut libphonenumber.")
 
     return _warn_result(
-        "Phone OSINT",
-        "Phone summary memakai libphonenumber lokal; reputasi spam tidak dicek tanpa provider khusus.",
+        "OSINT Nomor Telepon",
+        "Ringkasan nomor telepon memakai libphonenumber lokal; reputasi spam tidak dicek tanpa provider khusus.",
         findings,
         warnings,
     )
@@ -336,7 +336,7 @@ def _dns_records(domain: str, *, timeout: int, wanted: tuple[str, ...] = ("A", "
     try:
         import dns.resolver
     except Exception as ex:
-        return records, [f"Dependency dnspython tidak tersedia; DNS detail dilewati: {ex}"]
+        return records, [f"Dependensi dnspython tidak tersedia; detail DNS dilewati: {ex}"]
 
     resolver = dns.resolver.Resolver()
     resolver.lifetime = timeout
@@ -354,7 +354,7 @@ def _dns_records(domain: str, *, timeout: int, wanted: tuple[str, ...] = ("A", "
 
 def _whois_summary(domain: str, *, timeout: int) -> tuple[dict[str, Any], str | None]:
     if not shutil.which("whois"):
-        return {}, "Binary whois tidak tersedia; WHOIS dilewati."
+        return {}, "Program whois tidak tersedia; WHOIS dilewati."
     try:
         proc = subprocess.run(
             ["whois", domain],
@@ -394,7 +394,7 @@ def _whois_summary(domain: str, *, timeout: int) -> tuple[dict[str, Any], str | 
     if name_servers:
         summary["name_servers"] = sorted(set(name_servers))[:12]
     if not summary:
-        summary["note"] = "WHOIS response diterima, tapi field umum tidak terdeteksi."
+        summary["note"] = "Respons WHOIS diterima, tapi field umum tidak terdeteksi."
     return summary, None
 
 

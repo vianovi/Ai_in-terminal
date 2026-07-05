@@ -1,25 +1,25 @@
 # XRAY Terminal Framework
 
-XRAY is a modular terminal investigation command for ethical learning, CTF practice, local file analysis, public OSINT, and defensive inspection of owned or authorized systems.
+XRAY adalah command investigasi terminal modular untuk belajar etis, latihan CTF, analisis file lokal, OSINT publik, dan inspeksi defensif pada sistem yang dimiliki atau sudah diizinkan.
 
-Command shape:
+Bentuk command:
 
 ```bash
 xray [module] [subcommand] [target] [--options]
 ```
 
-Available v1 modules:
+Modul v1:
 
-- `osint`: public IP, domain, email readiness, web headers, phone metadata.
-- `file`: static file analysis, hashes, strings, entropy.
-- `steg`: image metadata, LSB detection, safe extract/embed workflows.
-- `net`: conservative lookup, traceroute wrapper, single-host common-port scan, local ARP/interface snapshots.
+- `osint`: IP publik, domain, kesiapan email, header web, metadata nomor telepon.
+- `file`: analisis file statis, hash, strings, entropy.
+- `steg`: metadata image, deteksi LSB, workflow extract/embed yang aman.
+- `net`: lookup konservatif, traceroute wrapper, scan port umum untuk satu host, snapshot ARP/interface lokal.
 
-Global flags:
+Flag global:
 
 - `--pretty`
 - `--export [path]`
 - `--export-format json|txt`
 - `--ai`
 
-`--ai` is explicit only. XRAY always runs the core scanner first and uses AI only to interpret the result afterward.
+`--ai` selalu eksplisit. XRAY selalu menjalankan scanner inti lebih dulu, lalu AI hanya dipakai untuk membantu menginterpretasikan hasil.

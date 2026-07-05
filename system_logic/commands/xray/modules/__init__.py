@@ -1,1 +1,1 @@
-"""XRAY module implementations."""
+"""Implementasi modul XRAY."""

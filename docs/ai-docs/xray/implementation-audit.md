@@ -1,23 +1,23 @@
-# XRAY Implementation Audit
+# Audit Implementasi XRAY
 
-## Integration
+## Integrasi
 
-- Root command is implemented at `system_logic/commands/xray/`.
-- Existing `system_logic/app/bridge.py` already dispatches `xray`; no bridge rewrite was needed.
-- Existing `system_logic/core/paths.py` already defines XRAY paths; export reuses `XRAY_EXPORT_DIR`.
-- `system_logic/core/config.py` now includes XRAY defaults.
+- Root command diimplementasikan di `system_logic/commands/xray/`.
+- `system_logic/app/bridge.py` sudah memiliki dispatch `xray`; tidak perlu rewrite bridge.
+- `system_logic/core/paths.py` sudah mendefinisikan path XRAY; export memakai ulang `XRAY_EXPORT_DIR`.
+- `system_logic/core/config.py` sekarang memiliki default config XRAY.
 
-## Safety Design
+## Desain Keamanan
 
-- File analysis is static only and never executes target files.
-- Steganography embed refuses to overwrite the source file.
-- Network scan accepts only a single host and rejects broad CIDR/range targets.
-- No packet sniffing, stealth behavior, exploitation, credential handling, or aggressive scanning is implemented.
-- Optional dependencies are detected at runtime and reported as warnings or skipped capability.
+- Analisis file bersifat statis dan tidak pernah mengeksekusi file target.
+- Embed steganografi menolak overwrite file sumber.
+- Scan jaringan hanya menerima satu host dan menolak target CIDR/range luas.
+- Tidak ada packet sniffing, stealth behavior, eksploitasi, credential handling, atau scanning agresif.
+- Dependensi opsional dideteksi runtime dan dilaporkan sebagai warning atau kemampuan yang dilewati.
 
-## AI Design
+## Desain AI
 
-- AI interpretation is controlled only by `--ai`.
-- Existing Gemini backend helpers are reused.
-- XRAY model/provider settings live under `cfg["xray"]`.
-- Missing API key or unsupported provider skips AI interpretation without hiding raw results.
+- Interpretasi AI hanya berjalan melalui flag `--ai`.
+- Helper backend Gemini existing dipakai ulang.
+- Setting model/provider XRAY berada di `cfg["xray"]`.
+- API key yang hilang atau provider tidak didukung akan melewati interpretasi AI tanpa menyembunyikan hasil mentah.

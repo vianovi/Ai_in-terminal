@@ -1,31 +1,31 @@
-# XRAY Feature Map
+# Peta Fitur XRAY
 
 ## OSINT
 
-- `xray osint ip <address>`: validates IP with `ipaddress`, adds public geolocation when possible.
-- `xray osint domain <domain>`: DNS records and WHOIS summary when available.
-- `xray osint email <email>`: syntax/domain metadata; HIBP lookup only when configured.
-- `xray osint web <url>`: light HTTP header inspection and security-header hints.
-- `xray osint phone <number>`: local libphonenumber parsing, carrier, region, validity.
+- `xray osint ip <address>`: validasi IP dengan `ipaddress`, lalu menambahkan geolokasi publik jika tersedia.
+- `xray osint domain <domain>`: ringkasan DNS dan WHOIS saat tersedia.
+- `xray osint email <email>`: metadata syntax/domain; lookup HIBP hanya jika API key dikonfigurasi.
+- `xray osint web <url>`: inspeksi ringan header HTTP dan petunjuk security header.
+- `xray osint phone <number>`: parsing lokal dengan libphonenumber, carrier, region, validitas.
 
 ## File
 
-- `xray file hash <file>`: MD5, SHA1, SHA256 via streaming reads.
-- `xray file strings <file>`: readable strings from bytes with bounded reads.
-- `xray file entropy <file>`: Shannon entropy with bounded analysis.
-- `xray file analyze <file>`: static type, SHA256, entropy, strings sample, optional tool availability.
+- `xray file hash <file>`: MD5, SHA1, SHA256 dengan pembacaan streaming.
+- `xray file strings <file>`: string terbaca dari bytes dengan batas pembacaan.
+- `xray file entropy <file>`: Shannon entropy dengan batas analisis.
+- `xray file analyze <file>`: tipe statis, SHA256, entropy, contoh strings, ketersediaan tool opsional.
 
 ## Steg
 
-- `xray steg meta <file>`: image format, dimensions, PIL metadata, EXIF when available.
-- `xray steg detect <file>`: LSB statistics and safe `stegano` reveal probe.
-- `xray steg extract <file>`: safe LSB text extraction.
-- `xray steg embed <file> <message>`: writes a new output file and never overwrites the source.
+- `xray steg meta <file>`: format image, dimensi, metadata PIL, EXIF saat tersedia.
+- `xray steg detect <file>`: statistik LSB dan probe aman `stegano`.
+- `xray steg extract <file>`: ekstraksi teks LSB secara aman.
+- `xray steg embed <file> <message>`: menulis file output baru dan tidak pernah overwrite file sumber.
 
 ## Net
 
-- `xray net lookup <domain/ip>`: resolver and reverse lookup summary.
-- `xray net trace <host>`: bounded traceroute wrapper.
-- `xray net scan <host>`: single-host socket check against a small common-port set.
-- `xray net arp`: local ARP/neighbour table snapshot only.
-- `xray net monitor`: local interface counter snapshot only.
+- `xray net lookup <domain/ip>`: ringkasan resolver dan reverse lookup.
+- `xray net trace <host>`: wrapper traceroute yang dibatasi.
+- `xray net scan <host>`: cek socket satu host pada sedikit port umum.
+- `xray net arp`: snapshot tabel ARP/neighbour lokal saja.
+- `xray net monitor`: snapshot counter interface lokal saja.
