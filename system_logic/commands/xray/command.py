@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -105,6 +104,10 @@ def handle(argv: list[str], cfg: dict) -> int:
         from system_logic.commands.xray.ai_helper import interpret_result
 
         ok, message = interpret_result(cfg, result)
+        result["ai_interpretation"] = {
+            "status": "ok" if ok else "skipped",
+            "text": message,
+        }
         if ok:
             ui.print_ai_analysis(message)
         else:
@@ -212,9 +215,10 @@ def _resolve_export_path(result: dict[str, Any], opts: XrayOptions, fmt: str) ->
         path = Path(opts.export_path).expanduser()
         if not path.suffix:
             path = path.with_suffix(f".{fmt}")
+        elif path.suffix.lower() not in (".json", ".txt"):
+            path = path.with_name(f"{path.name}.{fmt}")
         return path
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     module = str(result.get("module") or "xray")
     subcommand = str(result.get("subcommand") or "result")
     return XRAY_EXPORT_DIR / f"{stamp}_{module}_{subcommand}.{fmt}"
-
