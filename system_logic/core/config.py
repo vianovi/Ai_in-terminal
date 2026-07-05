@@ -33,6 +33,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "ui": {
         "no_emoji": False,
     },
+    "xray": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash",
+        "timeout_seconds": 12,
+        "max_network_hosts": 1,
+        "max_scan_ports": 12,
+        "hibp_api_key_env": "HIBP_API_KEY",
+        "numverify_api_key_env": "NUMVERIFY_API_KEY",
+    },
 }
 
 
