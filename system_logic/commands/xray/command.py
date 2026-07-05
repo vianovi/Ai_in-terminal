@@ -114,7 +114,11 @@ def handle(argv: list[str], cfg: dict) -> int:
             ui.print_ai_warning(message)
 
     if opts.export_requested:
-        path = _export_result(result, opts)
+        try:
+            path = _export_result(result, opts)
+        except Exception as ex:
+            print_brief_error(f"Gagal export XRAY result: {ex}")
+            return 2
         ui.print_export_success(str(path))
 
     return 0 if result.get("status") in ("ok", "warn") else 2
