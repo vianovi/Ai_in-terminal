@@ -67,4 +67,3 @@ def interpret_result(cfg: dict, result: dict[str, Any]) -> tuple[bool, str]:
         return True, text.strip()
     except Exception as ex:
         return False, str(ex)
-

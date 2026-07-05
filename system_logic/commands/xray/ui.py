@@ -241,4 +241,3 @@ def print_ai_analysis(text: str) -> None:
 
 def print_ai_warning(text: str) -> None:
     print_warn(f"AI interpretation skipped: {text}")
-

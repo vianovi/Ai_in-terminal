@@ -491,4 +491,3 @@ def _phone_type_name(phonenumbers_module: Any, number_type: int) -> str:
         phonenumbers_module.PhoneNumberType.UNKNOWN: "unknown",
     }
     return mapping.get(number_type, "other")
-

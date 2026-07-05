@@ -442,4 +442,3 @@ def _proc_net_dev() -> dict[str, Any] | None:
             "dropout": int(parts[11]),
         }
     return result
-

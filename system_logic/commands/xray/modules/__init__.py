@@ -1,2 +1,1 @@
 """XRAY module implementations."""
-

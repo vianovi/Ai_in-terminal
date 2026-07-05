@@ -317,4 +317,3 @@ def _extract_strings(path: Path, *, min_len: int, limit: int) -> tuple[list[str]
         if len(found) >= limit:
             break
     return found, size > read_size
-
