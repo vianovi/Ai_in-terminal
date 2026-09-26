@@ -104,18 +104,25 @@ def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
     warnings = []
     if truncated:
         warnings.append(f"Entropy dihitung dari {total} bytes pertama untuk menjaga stabilitas.")
+    pct = round((entropy / 8.0) * 100, 2)
     assessment = _entropy_assessment(entropy)
+    visual_bar = _entropy_visual_bar(entropy)
     return {
         "status": "warn" if warnings else "ok",
         "title": "Entropy File",
         "target": str(path),
-        "summary": "Shannon entropy dihitung secara statis; nilai tinggi bisa menandakan kompresi/enkripsi/packing.",
+        "summary": f"Shannon entropy: {entropy:.2f} / 8.00 ({pct}%) [{assessment}]",
         "findings": {
             "path": str(path),
             "size_bytes": path.stat().st_size,
             "bytes_analyzed": total,
-            "entropy": round(entropy, 4),
-            "assessment": assessment,
+            "entropy": {
+                "value": round(entropy, 4),
+                "display": f"{entropy:.2f} / 8.00 ({pct}%)",
+                "percentage": pct,
+                "visual_bar": visual_bar,
+                "assessment": assessment,
+            },
         },
         "warnings": warnings,
     }
@@ -138,6 +145,10 @@ def _analyze(args: list[str], cfg: dict) -> dict[str, Any]:
     if truncated_strings:
         warnings.append(f"Strings sample dibaca dari maksimum {MAX_STRING_BYTES} bytes pertama.")
 
+    pct = round((entropy / 8.0) * 100, 2)
+    assessment = _entropy_assessment(entropy)
+    visual_bar = _entropy_visual_bar(entropy)
+
     findings = {
         "path": str(path),
         "name": path.name,
@@ -147,8 +158,11 @@ def _analyze(args: list[str], cfg: dict) -> dict[str, Any]:
         "type": type_info,
         "entropy": {
             "value": round(entropy, 4),
+            "display": f"{entropy:.2f} / 8.00 ({pct}%)",
+            "percentage": pct,
+            "visual_bar": visual_bar,
             "bytes_analyzed": analyzed,
-            "assessment": _entropy_assessment(entropy),
+            "assessment": assessment,
         },
         "strings_sample": sample_strings,
         "optional_tools": {
@@ -264,12 +278,19 @@ def _entropy_file(path: Path) -> tuple[float, int, bool]:
 
 def _entropy_assessment(value: float) -> str:
     if value >= 7.5:
-        return "tinggi; mungkin terkompresi, terenkripsi, atau packed"
+        return "Encrypted/Compressed/Packed"
     if value >= 6.5:
-        return "sedang-tinggi"
+        return "High Randomness/Compressed"
     if value <= 1.0:
-        return "sangat rendah; repetitif atau mirip kosong"
-    return "normal"
+        return "Repetitive/Empty"
+    return "Normal Text/Code"
+
+
+def _entropy_visual_bar(value: float, length: int = 20) -> str:
+    pct = min(1.0, max(0.0, value / 8.0))
+    filled = int(round(pct * length))
+    bar = "█" * filled + "░" * (length - filled)
+    return f"[{bar}] {value:.2f} / 8.00 ({pct * 100:.1f}%)"
 
 
 def _parse_strings_options(args: list[str]) -> tuple[int, int, list[str]]:

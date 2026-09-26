@@ -49,7 +49,7 @@ def _api_ready(cfg: dict) -> tuple[bool, str]:
     prov = _api_provider(cfg)
     if prov == "gemini":
         try:
-            from ai_logic.backends.api_gemini import validate_api_config  # type: ignore
+            from system_logic.backends.api_gemini import validate_api_config  # type: ignore
             ok, note, _detail = validate_api_config(cfg)
             return bool(ok), (note or "OK")
         except Exception as e:
@@ -71,7 +71,7 @@ def _api_generate(
     prov = _api_provider(cfg)
     if prov == "gemini":
         try:
-            from ai_logic.backends.api_gemini import generate as gemini_generate  # type: ignore
+            from system_logic.backends.api_gemini import generate as gemini_generate  # type: ignore
             msgs = [
                 {"role": "system", "content": system},
                 {"role": "user",   "content": user},

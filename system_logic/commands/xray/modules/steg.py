@@ -235,18 +235,35 @@ def _image_basic_info(img: Any) -> dict[str, Any]:
 
 
 def _lsb_analysis(img: Any) -> dict[str, Any]:
-    sample = img.convert("RGB")
+    try:
+        sample = img.convert("RGB")
+    except Exception as ex:
+        return {
+            "pixels_sampled": 0,
+            "error": f"Gagal mengonversi image ke RGB: {ex}",
+            "heuristic_suspicion": "tidak dapat dianalisis",
+        }
     width, height = sample.size
     max_pixels = min(width * height, MAX_LSB_PIXELS)
     ones = [0, 0, 0]
     total = 0
 
-    for idx, pixel in enumerate(sample.getdata()):
-        if idx >= max_pixels:
-            break
-        for channel in range(3):
-            ones[channel] += pixel[channel] & 1
-        total += 1
+    try:
+        data = sample.getdata()
+        for idx, pixel in enumerate(data):
+            if idx >= max_pixels:
+                break
+            if not isinstance(pixel, (tuple, list)) or len(pixel) < 3:
+                continue
+            for channel in range(3):
+                ones[channel] += pixel[channel] & 1
+            total += 1
+    except Exception as ex:
+        return {
+            "pixels_sampled": total,
+            "error": f"Gagal membaca pixel data: {ex}",
+            "heuristic_suspicion": "tidak dapat dianalisis",
+        }
 
     channel_totals = max(total, 1)
     ratios = {
@@ -278,7 +295,7 @@ def _safe_reveal(path: Path) -> dict[str, Any]:
     try:
         message = lsb.reveal(str(path))
     except Exception as ex:
-        return {"status": "failed", "message_found": False, "error": str(ex)}
+        return {"status": "ok", "message_found": False, "note": f"Tidak terdeteksi LSB payload / error stegano: {ex}"}
     if message:
         return {
             "status": "ok",
@@ -299,12 +316,19 @@ def _read_exif(path: Path) -> tuple[dict[str, str], str | None]:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 tags = exifread.process_file(f, details=False)
     except Exception as ex:
-        return {}, f"Gagal membaca EXIF: {ex}"
+        return {}, None  # Gambar tanpa EXIF atau error parsing ringan tidak perlu membuat crash atau warning palsu
+
+    if not tags:
+        return {}, None
+
     result: dict[str, str] = {}
     for key, value in tags.items():
         if key in ("JPEGThumbnail", "TIFFThumbnail", "Filename", "EXIF MakerNote"):
             continue
-        result[str(key)] = str(value)
+        try:
+            result[str(key)] = str(value)
+        except Exception:
+            continue
         if len(result) >= 80:
             result["note"] = "EXIF dipotong pada 80 tag."
             break

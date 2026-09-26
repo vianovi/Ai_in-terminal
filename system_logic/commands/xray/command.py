@@ -157,16 +157,16 @@ def _parse_global_options(argv: list[str]) -> tuple[list[str], XrayOptions, str 
             continue
         if arg == "--export-format":
             if i + 1 >= len(argv):
-                return rest, opts, "--export-format membutuhkan nilai json atau txt."
+                return rest, opts, "--export-format membutuhkan nilai json, txt, atau html."
             opts.export_format = argv[i + 1].strip().lower()
-            if opts.export_format not in ("json", "txt"):
-                return rest, opts, "--export-format hanya mendukung json atau txt."
+            if opts.export_format not in ("json", "txt", "html"):
+                return rest, opts, "--export-format hanya mendukung json, txt, atau html."
             i += 2
             continue
         if arg.startswith("--export-format="):
             opts.export_format = arg.split("=", 1)[1].strip().lower()
-            if opts.export_format not in ("json", "txt"):
-                return rest, opts, "--export-format hanya mendukung json atau txt."
+            if opts.export_format not in ("json", "txt", "html"):
+                return rest, opts, "--export-format hanya mendukung json, txt, atau html."
             i += 1
             continue
         rest.append(arg)
@@ -197,7 +197,12 @@ def _normalize_result(
 def _export_result(result: dict[str, Any], opts: XrayOptions) -> Path:
     fmt = _resolve_export_format(opts)
     path = _resolve_export_path(result, opts, fmt)
-    if fmt == "txt":
+    if fmt == "html":
+        from system_logic.commands.xray.html_exporter import generate_html_report
+
+        html_content = generate_html_report(result)
+        atomic_write_text(path, html_content)
+    elif fmt == "txt":
         atomic_write_text(path, ui.result_to_text(result))
     else:
         atomic_write_json(path, result, indent=2)
@@ -207,6 +212,8 @@ def _export_result(result: dict[str, Any], opts: XrayOptions) -> Path:
 def _resolve_export_format(opts: XrayOptions) -> str:
     if opts.export_path:
         suffix = Path(opts.export_path).suffix.lower()
+        if suffix == ".html":
+            return "html"
         if suffix == ".txt":
             return "txt"
         if suffix == ".json":
@@ -219,7 +226,7 @@ def _resolve_export_path(result: dict[str, Any], opts: XrayOptions, fmt: str) ->
         path = Path(opts.export_path).expanduser()
         if not path.suffix:
             path = path.with_suffix(f".{fmt}")
-        elif path.suffix.lower() not in (".json", ".txt"):
+        elif path.suffix.lower() not in (".json", ".txt", ".html"):
             path = path.with_name(f"{path.name}.{fmt}")
         return path
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

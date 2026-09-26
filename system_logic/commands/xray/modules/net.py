@@ -165,22 +165,32 @@ def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
 
     timeout = _timeout(cfg)
     started = time.monotonic()
-    rows = []
-    for port in ports:
+    
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def _worker(port: int) -> dict[str, Any]:
         state, latency_ms = _check_port(resolved, port, timeout=timeout)
-        rows.append(
-            {
-                "port": port,
-                "service_hint": SERVICE_HINTS.get(port, "tidak diketahui"),
-                "state": state,
-                "latency_ms": latency_ms,
-            }
-        )
+        return {
+            "port": port,
+            "service_hint": SERVICE_HINTS.get(port, "tidak diketahui"),
+            "state": state,
+            "latency_ms": latency_ms,
+        }
+
+    rows_dict = {}
+    max_workers = min(len(ports), 20)
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_port = {executor.submit(_worker, port): port for port in ports}
+        for future in as_completed(future_to_port):
+            res = future.result()
+            rows_dict[res["port"]] = res
+
+    rows = [rows_dict[p] for p in ports]
     elapsed = round(time.monotonic() - started, 3)
     open_count = sum(1 for row in rows if row["state"] == "terbuka")
     return _warn(
         "Scan Jaringan",
-        "Scan socket konservatif untuk satu host selesai; hanya port umum terbatas yang dicek.",
+        "Scan socket cepat & konservatif untuk satu host selesai.",
         {
             "target": host,
             "resolved_address": resolved,

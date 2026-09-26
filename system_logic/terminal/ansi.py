@@ -210,7 +210,7 @@ def tag(text: str, color: str) -> str:
 
 
 def format_route_label(info) -> str:
-    """Format a RouteInfo (ai_logic.core.routing) into a colored label string.
+    """Format a RouteInfo (system_logic.core.routing) into a colored label string.
 
     This keeps UI concerns in UI layer while allowing common.route_for()
     to remain backward compatible.
