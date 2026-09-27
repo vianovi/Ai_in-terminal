@@ -185,7 +185,10 @@ def generate_stream(cfg: dict[str, Any], messages: list[dict[str, Any]], timeout
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        for line in resp:
+        while True:
+            line = resp.readline()
+            if not line:
+                break
             line_str = line.decode("utf-8").strip()
             if line_str.startswith("data: "):
                 try:

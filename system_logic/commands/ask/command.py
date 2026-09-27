@@ -82,6 +82,7 @@ from system_logic.commands.ask import ui as ask_ui
 
 from system_logic.backends.local_ollama import (
     chat as ollama_chat,
+    chat_stream as ollama_chat_stream,
     ollama_host,
     local_model_for,
 )
@@ -317,12 +318,12 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
             messages = _build_messages(prompt_api_oneshot(), mem_ctx, text)
             flush_stdin()
             try:
-                with Spinner("Sili Pinter 💍 lagi nyusun jawaban..."):
-                    ans = gemini_generate(
-                        cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
-                    )
+                stream_it = gemini_generate_stream(
+                    cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
+                )
+                label, _ = ask_ui.persona_label("api")
+                ans = ask_ui.print_chat_turn_stream(label, "api", stream_it, plain)
                 flush_stdin()
-                _render_oneshot(cfg, user_text=text, backend="api", answer=ans, plain=plain)
                 return 0
             except KeyboardInterrupt:
                 record_last_error(
@@ -348,16 +349,12 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
         host  = ollama_host(cfg)
         model = local_model_for(cfg, "ask") or "llama3.1:8b"
         tok   = local_tokens_for_ask(text)
-        with Spinner("Sili AI 🌿 lagi nyusun jawaban..."):
-            ans = ollama_chat(host, model, messages, timeout=220, num_predict=tok)
-        flush_stdin()
-        _render_oneshot(
-            cfg,
-            user_text=text,
-            backend="local",
-            answer=_sanitize_paragraph(ans),
-            plain=plain,
+        stream_it = ollama_chat_stream(
+            host, model, messages, timeout=220, num_predict=tok
         )
+        label, _ = ask_ui.persona_label("local")
+        ans = ask_ui.print_chat_turn_stream(label, "local", stream_it, plain)
+        flush_stdin()
         return 0
     except KeyboardInterrupt:
         record_last_error(

@@ -30,6 +30,7 @@ def chat(host: str, model: str, messages: list[dict[str, Any]], timeout: float, 
         "model": model,
         "messages": messages,
         "stream": False,
+        "keep_alive": "15m",
         "options": {
             "num_predict": int(num_predict),
             "num_ctx": 2048,
@@ -131,6 +132,7 @@ def chat_stream(host: str, model: str, messages: list[dict[str, Any]], timeout: 
         "model": model,
         "messages": messages,
         "stream": True,
+        "keep_alive": "15m",
         "options": {
             "num_predict": int(num_predict),
             "num_ctx": 2048,
@@ -139,10 +141,14 @@ def chat_stream(host: str, model: str, messages: list[dict[str, Any]], timeout: 
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(f"{host}/api/chat", data=data, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        for line in resp:
-            if line:
-                try:
-                    chunk = json.loads(line.decode("utf-8"))
-                    yield chunk.get("message", {}).get("content", "")
-                except Exception:
-                    pass
+        while True:
+            line = resp.readline()
+            if not line:
+                break
+            try:
+                chunk = json.loads(line.decode("utf-8"))
+                content = chunk.get("message", {}).get("content", "")
+                if content:
+                    yield content
+            except Exception:
+                pass
