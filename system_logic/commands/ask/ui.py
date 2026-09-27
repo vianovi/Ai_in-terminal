@@ -105,8 +105,9 @@ def print_chat_header(mode: str, current_route: str, plain: bool) -> None:
         return
     cols, _ = term_size()
     w = max(40, cols - 2)
-    print(f"\n {tag('SILI CHAT', c_cyan())} {c_dim()}•{c_reset()} {tag(mode.upper(), c_yellow())} {c_dim()}•{c_reset()} {c_bold()}{c_green()}{current_route}{c_reset()}")
-    print(f" {c_dim()}⌨️  exit/keluar untuk menutup sesi  •  Ctrl+C untuk dibatalkan{c_reset()}")
+    label, emo = persona_label("api" if "api" in current_route.lower() else "local")
+    print(f"\n {c_bold()}{c_cyan()}💬 SILI CHAT ENGINE{c_reset()}  {c_dim()}│{c_reset()}  {c_bold()}{c_magenta()}{emo} {label}{c_reset()}  {c_dim()}│{c_reset()}  {c_dim()}Model:{c_reset()} {c_yellow()}{c_bold()}{current_route}{c_reset()}")
+    print(f" {c_dim()}⌨️  Ketik 'exit' atau 'keluar' untuk menutup sesi  •  Ctrl+C untuk dibatalkan{c_reset()}")
     print(f"{c_dim()}{hr(width=w)}{c_reset()}\n")
 
 

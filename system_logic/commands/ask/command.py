@@ -444,7 +444,6 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                 break
 
             history.append({"role": "user", "content": user})
-            ask_ui.print_user_turn(user, plain=plain)
 
             # ------------------------------------------------
             # API path

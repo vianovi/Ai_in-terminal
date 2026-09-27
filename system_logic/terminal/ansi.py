@@ -502,7 +502,7 @@ class ChatSpinner:
             time.sleep(0.08)
             _safe_write(self._style.backspace)
             i += 1
-        _safe_write(f"{c_green()}{self._style.ok_mark}{c_reset()}\n")
+        _safe_write("\r\033[K")
 
     def __enter__(self) -> Any:
         self._mute.__enter__()
