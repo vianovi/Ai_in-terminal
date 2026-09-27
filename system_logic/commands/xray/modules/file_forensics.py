@@ -319,6 +319,11 @@ def _parse_strings_options(args: list[str]) -> tuple[int, int, list[str]]:
                 continue
         except ValueError:
             warnings.append(f"Opsi strings tidak valid dan diabaikan: {arg}")
+            if arg in ("--min-len", "--limit") or arg.startswith("--"):
+                i += 2 if "=" not in arg else 1
+            else:
+                i += 1
+            continue
         warnings.append(f"Opsi strings tidak dikenal dan diabaikan: {arg}")
         i += 1
     return min_len, limit, warnings

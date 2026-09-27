@@ -75,6 +75,8 @@ from system_logic.commands.ask.prompts import (
     prompt_api_oneshot,
     prompt_local_chat,
     prompt_local_oneshot,
+    prompt_api_compact,
+    prompt_api_summarize,
 )
 from system_logic.commands.ask import ui as ask_ui
 
@@ -178,13 +180,7 @@ def _compact_api_answer(cfg: dict[str, Any], original_user: str, answer: str) ->
     if len(lines) <= 8 and len(answer) <= 900:
         return answer  # sudah cukup ringkas, tidak perlu compact
 
-    sys_prompt = (
-        "Kamu adalah 'Sili Pinter 💍' di terminal. "
-        "Tulis ulang jawaban menjadi ringkas, dewasa, nyaman dibaca. "
-        "Aturan: maksimal kira-kira 5 baris terminal, "
-        "tapi jangan memotong langkah penting. "
-        "Jika perlu, gunakan 1–3 bullet pendek. Jangan menambah fakta baru."
-    )
+    sys_prompt = prompt_api_compact()
     messages = [
         {"role": "system", "content": sys_prompt},
         {
@@ -530,7 +526,8 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
         # --------------------------------------------------------
         # Memory summary (API only, setelah sesi selesai)
         # --------------------------------------------------------
-        _try_save_memory(cfg, mode, history, used_api_at_least_once)
+        if not interrupted:
+            _try_save_memory(cfg, mode, history, used_api_at_least_once)
 
     finally:
         cursor_show()
@@ -595,13 +592,7 @@ def _try_save_memory(
         summarizer = [
             {
                 "role": "system",
-                "content": (
-                    "Ringkas percakapan ini untuk memori singkat.\n"
-                    "- Tulis dalam kalimat Bahasa Indonesia yang lengkap.\n"
-                    "- Sebutkan topik utama + preferensi/keputusan user bila ada.\n"
-                    "- Jangan simpan credential atau informasi rahasia.\n"
-                    "- Jangan terlalu singkat (minimal ~20 kata)."
-                ),
+                "content": prompt_api_summarize(),
             },
             {"role": "user", "content": convo_text},
         ]

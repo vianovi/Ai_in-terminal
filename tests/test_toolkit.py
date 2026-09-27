@@ -134,6 +134,102 @@ class ToolkitUnitTests(unittest.TestCase):
         code_unknown = command.handle(["unknown_subcommand"], {})
         self.assertEqual(code_unknown, 2)
 
+    @patch("system_logic.commands.toolkit.command.download_file")
+    def test_command_download_flag_order(self, mock_download: MagicMock) -> None:
+        """Verifikasi parsing argumen dengan flag sebelum URL pada command handler."""
+        mock_download.return_value = {
+            "status": "ok",
+            "message": "Berhasil",
+            "file_path": "/tmp/out.bin",
+            "size_bytes": 100,
+            "resumed": False,
+            "elapsed_seconds": 0.5,
+        }
+        code = command.handle(["download", "--out", "/tmp/out.bin", "https://example.com/file"], {})
+        self.assertEqual(code, 0)
+        mock_download.assert_called_once_with("https://example.com/file", out_path="/tmp/out.bin")
+
+    @patch("builtins.print")
+    @patch("system_logic.commands.toolkit.command.print_warn")
+    @patch("system_logic.commands.toolkit.command.inspect_url")
+    def test_command_inspect_expired_ssl_ui(
+        self, mock_inspect: MagicMock, mock_warn: MagicMock, mock_print: MagicMock
+    ) -> None:
+        """Verifikasi tampilan UI command inspect untuk sertifikat SSL kadaluarsa (Stage 2 fix)."""
+        mock_inspect.return_value = {
+            "status": "ok",
+            "url": "https://expired.com",
+            "final_url": "https://expired.com",
+            "redirected": False,
+            "http_code": 200,
+            "http_reason": "OK",
+            "content_type": "text/html",
+            "content_length": 50,
+            "ssl_info": {
+                "valid": True,
+                "is_expired": True,
+                "days_remaining": -5,
+                "version": "TLSv1.3",
+            },
+        }
+        code = command.handle(["inspect", "https://expired.com"], {})
+        self.assertEqual(code, 0)
+
+        warn_calls = [c[0][0] for c in mock_warn.call_args_list if c[0]]
+        self.assertTrue(any("TIDAK VALID (EXPIRED)" in msg for msg in warn_calls))
+        self.assertTrue(any("EXPIRED (5 hari yang lalu)" in msg for msg in warn_calls))
+
+    def test_downloader_timeout_total_is_zero(self) -> None:
+        """Verifikasi timeout aiohttp memiliki total=0 untuk unduhan file besar (Stage 2 fix)."""
+        captured_timeout = None
+
+        class InterceptSession:
+            def __init__(self, timeout=None, **kwargs):
+                nonlocal captured_timeout
+                captured_timeout = timeout
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                pass
+
+        class DummyRetryClient:
+            def __init__(self, *args, **kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                pass
+            def head(self, url, **kwargs):
+                resp = MagicMock()
+                resp.url = url
+                resp.headers = {"Content-Length": "10"}
+                resp.__aenter__.return_value = resp
+                return resp
+            def get(self, url, **kwargs):
+                resp = MagicMock()
+                resp.url = url
+                resp.status = 200
+                resp.headers = {}
+                resp.raise_for_status = MagicMock()
+                async def mock_iter(n):
+                    yield b"1234567890"
+                resp.content.iter_chunked = mock_iter
+                resp.__aenter__.return_value = resp
+                return resp
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = os.path.join(tmpdir, "timeout_test.bin")
+            with patch("system_logic.commands.toolkit.downloader.aiohttp.ClientSession", new=InterceptSession), \
+                 patch("system_logic.commands.toolkit.downloader.RetryClient", new=DummyRetryClient):
+                downloader.download_file("https://example.com/test", out_path=out_file)
+
+        self.assertIsNotNone(captured_timeout)
+        self.assertEqual(captured_timeout.total, 0)
+        self.assertEqual(captured_timeout.connect, 30.0)
+        self.assertEqual(captured_timeout.sock_read, 30.0)
+
 
 if __name__ == "__main__":
     unittest.main()

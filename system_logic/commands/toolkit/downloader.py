@@ -106,7 +106,7 @@ async def async_download_file(url: str, out_path: str | None = None, timeout_sec
         retry_all_server_errors=True,
     )
 
-    client_timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=timeout_sec)
+    client_timeout = aiohttp.ClientTimeout(total=0, connect=timeout_sec, sock_read=timeout_sec)
 
     try:
         async with aiohttp.ClientSession(timeout=client_timeout) as session:
@@ -175,12 +175,14 @@ async def async_download_file(url: str, out_path: str | None = None, timeout_sec
 
                     actual_final_url = str(resp.url)
                     headers_actual = dict(resp.headers)
-                    if not default_name or default_name == "downloaded_file":
+                    if (not default_name or default_name == "downloaded_file") and not is_resumed:
                         default_name = detect_filename_and_ext(actual_final_url, headers_actual)
                         if out_path:
                             target_p = Path(out_path).expanduser()
                             if target_p.is_dir() or out_path.endswith("/") or out_path.endswith("\\"):
                                 target_path = target_p / default_name
+                            else:
+                                target_path = target_p
                         else:
                             target_path = Path.cwd() / default_name
                             

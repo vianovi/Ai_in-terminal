@@ -1,11 +1,37 @@
+"""
+Unit tests untuk system_logic.commands.cmd.prompts
+"""
 import unittest
-from unittest.mock import patch, MagicMock
 
-import system_logic.commands.cmd.prompts as target_module
+import system_logic.commands.cmd.prompts as prompts
 
-class Test_commands_cmd_prompts(unittest.TestCase):
-    def test_basic_import(self):
-        self.assertIsNotNone(target_module)
+
+class TestCmdPrompts(unittest.TestCase):
+    def test_json_schema_structure(self):
+        schema = prompts.JSON_SCHEMA
+        self.assertEqual(schema.get("type"), "object")
+        props = schema.get("properties", {})
+        self.assertIn("purpose", props)
+        self.assertIn("command", props)
+        self.assertIn("risk", props)
+        self.assertEqual(set(schema.get("required", [])), {"purpose", "command", "risk"})
+
+    def test_prompt_cmd_api(self):
+        pwd = "/home/user/project"
+        prompt = prompts.prompt_cmd_api(pwd)
+        self.assertIn("Sili Pinter 💍", prompt)
+        self.assertIn(pwd, prompt)
+        self.assertIn("fish", prompt)
+        self.assertIn("OUTPUT: Balas HANYA dengan JSON", prompt)
+
+    def test_prompt_cmd_local(self):
+        pwd = "/var/log"
+        prompt = prompts.prompt_cmd_local(pwd)
+        self.assertIn("Sili AI 🌿", prompt)
+        self.assertIn(pwd, prompt)
+        self.assertIn("fish", prompt)
+        self.assertIn("OUTPUT: Balas HANYA dengan JSON", prompt)
+
 
 if __name__ == '__main__':
     unittest.main()

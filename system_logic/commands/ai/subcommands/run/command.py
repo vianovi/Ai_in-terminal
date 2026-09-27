@@ -7,7 +7,7 @@ def find_profile(data: dict[str, Any], name: str) -> Any:
         if p.get("name") == name: return p
     return None
 
-def handle(argv: list[Any], cfg: dict[str, Any]) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     data, err = storage.load_profiles()
     if err:
         ansi.print_brief_error(err)

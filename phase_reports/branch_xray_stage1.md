@@ -1,0 +1,222 @@
+# Branch: xray - Stage 1 Structural Scan
+
+## 1. Directory Structure
+- xray/
+    - __init__.py
+    - ai_helper.py
+    - command.py
+    - html_exporter.py
+    - ui.py
+    - modules/
+        - __init__.py
+        - file_forensics.py
+        - net.py
+        - osint.py
+        - steg.py
+
+## 2. Dependency Graph
+- system_logic/commands/xray/__init__.py
+  - imports: typing.Any
+- system_logic/commands/xray/ai_helper.py
+  - imports: __future__.annotations
+  - imports: copy
+  - imports: json
+  - imports: system_logic.backends.api_gemini.generate
+  - imports: system_logic.backends.api_gemini.validate_api_config
+  - imports: system_logic.core.utils.normalize_model_id
+  - imports: typing.Any
+- system_logic/commands/xray/command.py
+  - imports: __future__.annotations
+  - imports: dataclasses.dataclass
+  - imports: datetime.datetime
+  - imports: datetime.timezone
+  - imports: importlib
+  - imports: pathlib.Path
+  - imports: system_logic.commands.xray.ai_helper.interpret_result
+  - imports: system_logic.commands.xray.html_exporter.generate_report
+  - imports: system_logic.commands.xray.ui
+  - imports: system_logic.core.paths.XRAY_EXPORT_DIR
+  - imports: system_logic.core.storage.atomic_write_json
+  - imports: system_logic.core.storage.atomic_write_text
+  - imports: system_logic.terminal.ansi.print_brief_error
+  - imports: typing.Any
+- system_logic/commands/xray/html_exporter.py
+  - imports: __future__.annotations
+  - imports: json
+  - imports: typing.Any
+- system_logic/commands/xray/ui.py
+  - imports: __future__.annotations
+  - imports: json
+  - imports: system_logic.terminal.ansi.c_bold
+  - imports: system_logic.terminal.ansi.c_cyan
+  - imports: system_logic.terminal.ansi.c_dim
+  - imports: system_logic.terminal.ansi.c_green
+  - imports: system_logic.terminal.ansi.c_red
+  - imports: system_logic.terminal.ansi.c_reset
+  - imports: system_logic.terminal.ansi.c_yellow
+  - imports: system_logic.terminal.ansi.hr
+  - imports: system_logic.terminal.ansi.print_brief_error
+  - imports: system_logic.terminal.ansi.print_info
+  - imports: system_logic.terminal.ansi.print_success
+  - imports: system_logic.terminal.ansi.print_warn
+  - imports: system_logic.terminal.ansi.tag
+  - imports: system_logic.terminal.ansi.term_size
+  - imports: system_logic.terminal.ansi.wrap
+  - imports: typing.Any
+- system_logic/commands/xray/modules/__init__.py
+  - imports: typing.Any
+- system_logic/commands/xray/modules/file_forensics.py
+  - imports: __future__.annotations
+  - imports: hashlib
+  - imports: magic
+  - imports: math
+  - imports: mimetypes
+  - imports: pathlib.Path
+  - imports: re
+  - imports: shutil
+  - imports: typing.Any
+- system_logic/commands/xray/modules/net.py
+  - imports: __future__.annotations
+  - imports: concurrent.futures.ThreadPoolExecutor
+  - imports: concurrent.futures.as_completed
+  - imports: ipaddress
+  - imports: pathlib.Path
+  - imports: psutil
+  - imports: shutil
+  - imports: socket
+  - imports: subprocess
+  - imports: time
+  - imports: typing.Any
+- system_logic/commands/xray/modules/osint.py
+  - imports: __future__.annotations
+  - imports: dns.resolver
+  - imports: email.utils
+  - imports: ipaddress
+  - imports: json
+  - imports: os
+  - imports: phonenumbers
+  - imports: phonenumbers.carrier
+  - imports: phonenumbers.geocoder
+  - imports: phonenumbers.timezone
+  - imports: re
+  - imports: shutil
+  - imports: socket
+  - imports: subprocess
+  - imports: system_logic.core.utils.http_json
+  - imports: typing.Any
+  - imports: urllib.error.HTTPError
+  - imports: urllib.error.URLError
+  - imports: urllib.parse.urlparse
+  - imports: urllib.request.Request
+  - imports: urllib.request.urlopen
+- system_logic/commands/xray/modules/steg.py
+  - imports: PIL.Image
+  - imports: __future__.annotations
+  - imports: contextlib
+  - imports: exifread
+  - imports: io
+  - imports: pathlib.Path
+  - imports: stegano.lsb
+  - imports: typing.Any
+
+## 3. Call Flow (Functions/Classes)
+- system_logic/commands/xray/ai_helper.py
+  - defined: interpret_result()
+- system_logic/commands/xray/command.py
+  - defined: handle()
+  - defined: _parse_global_options()
+  - defined: _normalize_result()
+  - defined: _export_result()
+  - defined: _resolve_export_format()
+  - defined: _resolve_export_path()
+  - defined: as_dict()
+- system_logic/commands/xray/html_exporter.py
+  - defined: generate_html_report()
+  - defined: _render_findings()
+  - defined: _render_value()
+  - defined: _escape_html()
+  - defined: generate_report()
+- system_logic/commands/xray/ui.py
+  - defined: print_help()
+  - defined: print_module_help()
+  - defined: unknown_module()
+  - defined: unknown_subcommand()
+  - defined: print_result()
+  - defined: _print_value()
+  - defined: result_to_text()
+  - defined: _append_text_value()
+  - defined: print_export_success()
+  - defined: print_ai_analysis()
+  - defined: print_ai_warning()
+- system_logic/commands/xray/modules/file_forensics.py
+  - defined: run()
+  - defined: _error()
+  - defined: _path_arg()
+  - defined: _hash()
+  - defined: _strings()
+  - defined: _entropy()
+  - defined: _analyze()
+  - defined: _hash_file()
+  - defined: _file_type()
+  - defined: _has_python_magic()
+  - defined: _magic_bytes_guess()
+  - defined: _entropy_file()
+  - defined: _entropy_assessment()
+  - defined: _entropy_visual_bar()
+  - defined: _parse_strings_options()
+  - defined: _extract_strings()
+- system_logic/commands/xray/modules/net.py
+  - defined: run()
+  - defined: _error()
+  - defined: _warn()
+  - defined: _timeout()
+  - defined: _max_ports()
+  - defined: _lookup()
+  - defined: _trace()
+  - defined: _scan()
+  - defined: _arp()
+  - defined: _monitor()
+  - defined: _parse_single_ip()
+  - defined: _target_single_host()
+  - defined: _validate_host()
+  - defined: _reverse_lookup()
+  - defined: _parse_ports()
+  - defined: _resolve_for_scan()
+  - defined: _check_port()
+  - defined: _read_proc_arp()
+  - defined: _ip_neigh()
+  - defined: _psutil_net_counters()
+  - defined: _proc_net_dev()
+  - defined: _worker()
+- system_logic/commands/xray/modules/osint.py
+  - defined: run()
+  - defined: _timeout()
+  - defined: _error()
+  - defined: _warn_result()
+  - defined: _ip()
+  - defined: _domain()
+  - defined: _email()
+  - defined: _web()
+  - defined: _phone()
+  - defined: _normalize_domain()
+  - defined: _dns_records()
+  - defined: _whois_summary()
+  - defined: _hibp_lookup()
+  - defined: _fetch_headers()
+  - defined: _security_headers()
+  - defined: _technology_hints()
+  - defined: _phone_type_name()
+- system_logic/commands/xray/modules/steg.py
+  - defined: run()
+  - defined: _error()
+  - defined: _warn()
+  - defined: _path_arg()
+  - defined: _detect()
+  - defined: _extract()
+  - defined: _embed()
+  - defined: _meta()
+  - defined: _parse_embed_args()
+  - defined: _image_basic_info()
+  - defined: _lsb_analysis()
+  - defined: _safe_reveal()
+  - defined: _read_exif()

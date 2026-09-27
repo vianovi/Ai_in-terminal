@@ -37,10 +37,10 @@ def _handle_download(argv: list[str]) -> int:
         ui.print_download_help()
         return 0 if (argv and argv[0] in ("-h", "--help", "help")) else 2
 
-    url = argv[0]
+    url: str | None = None
     out_path: str | None = None
 
-    i = 1
+    i = 0
     while i < len(argv):
         arg = argv[i]
         if arg in ("-h", "--help"):
@@ -57,7 +57,15 @@ def _handle_download(argv: list[str]) -> int:
             out_path = arg.split("=", 1)[1].strip() or None
             i += 1
             continue
+        
+        if url is None and not arg.startswith("-"):
+            url = arg
+        
         i += 1
+
+    if not url:
+        print_brief_error("URL tidak ditemukan.")
+        return 2
 
     print_info(f"Mengunduh dari: {url}")
     if out_path:
@@ -82,7 +90,17 @@ def _handle_inspect(argv: list[str]) -> int:
         ui.print_inspect_help()
         return 0 if (argv and argv[0] in ("-h", "--help", "help")) else 2
 
-    url = argv[0]
+    url: str | None = None
+    for arg in argv:
+        if arg in ("-h", "--help"):
+            ui.print_inspect_help()
+            return 0
+        if not arg.startswith("-") and url is None:
+            url = arg
+            
+    if not url:
+        print_brief_error("URL tidak ditemukan.")
+        return 2
     print_info(f"Memeriksa URL: {url}")
     res = inspect_url(url)
 
@@ -105,9 +123,12 @@ def _handle_inspect(argv: list[str]) -> int:
     if ssl_info:
         print("\n--- INFORMASI SERTIFIKAT SSL/TLS ---")
         if not ssl_info.get("valid"):
-            print_warn(f"  Status Sertifikat : TIDAK VALID / ERROR ({ssl_info.get('error')})")
+            print_warn(f"  Status Sertifikat : ERROR ({ssl_info.get('error')})")
         else:
-            print("  Status Sertifikat : VALID (TLS OK)")
+            if ssl_info.get("is_expired"):
+                print_warn("  Status Sertifikat : TIDAK VALID (EXPIRED)")
+            else:
+                print("  Status Sertifikat : VALID (TLS OK)")
             print(f"  Protokol TLS      : {ssl_info.get('version')}")
             print(f"  Cipher Suite      : {ssl_info.get('cipher')}")
             print(f"  Subjek (Domain)   : CN={ssl_info.get('subject_cn')}")

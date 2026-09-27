@@ -146,9 +146,9 @@ def _parse_model_output(raw: str) -> CmdResult:
         data = json.loads(_strip_md_fence(text))
         if isinstance(data, dict):
             return CmdResult(
-                purpose=_sanitize_text(str(data.get("purpose", ""))),
-                command=str(data.get("command", "")).strip(),
-                risk=_sanitize_text(str(data.get("risk", ""))),
+                purpose=_sanitize_text(str(data.get("purpose") or "")),
+                command=str(data.get("command") or "").strip(),
+                risk=_sanitize_text(str(data.get("risk") or "")),
             )
     except (json.JSONDecodeError, ValueError):
         pass
@@ -159,10 +159,10 @@ def _parse_model_output(raw: str) -> CmdResult:
     def _grab(label: str) -> str:
         """Ekstrak nilai setelah label heading (misal 'Tujuan: ...')."""
         m = re.search(
-            rf"(?is)\b{label}\b\s*:\s*(.+?)(?=\n\s*\w[\w\s]*\s*:|\Z)",
+            rf"(?is)\b(?:{label})\b\s*:\s*(.+?)(?=\n\s*\w[\w\s]*\s*:|\Z)",
             normalized,
         )
-        return _sanitize_text(m.group(1)) if m else ""
+        return _sanitize_text(m.group(1)) if m and m.group(1) else ""
 
     purpose = _grab(r"Tujuan|Goal|Purpose")
     command = _grab(r"Command|Perintah").strip()
@@ -249,17 +249,14 @@ def _generate_local(cfg: dict[str, Any], messages: list[dict[str, Any]]) -> str:
 # Internal: Safety helpers
 # ============================================================
 
-def _check_safety(command: str) -> tuple[bool, bool]:
+def _check_safety(command: str) -> Any:
     """
     Evaluasi command via safety policy default.
 
     Returns:
-        Tuple (blocked, needs_confirm).
-        blocked      : True jika command harus ditolak sepenuhnya.
-        needs_confirm: True jika command berisiko dan butuh konfirmasi user.
+        Decision object dari evaluate_command.
     """
-    decision = evaluate_command(command, policy=SafetyPolicy())
-    return decision.blocked, decision.needs_confirm
+    return evaluate_command(command, policy=SafetyPolicy())
 
 
 def _confirm_risky(command: str, flags: tuple[Any, ...]) -> bool:
@@ -335,6 +332,8 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
             record_last_error("cmd_generate", "api", f"{note}\n{_detail}")
             print_system(f"⚠️  API tidak siap: {note}. Fallback ke LOCAL.")
             used_backend = "local"
+            sys_prompt = prompt_cmd_local(pwd)
+            messages = _build_messages(sys_prompt, mem_ctx, user_text)
         else:
             try:
                 with Spinner("Sili Pinter 💍 lagi nyusun command yang aman..."):
@@ -353,6 +352,8 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
                 flush_stdin()
                 print_system("😿 API error. Fallback ke LOCAL.")
                 used_backend = "local"
+                sys_prompt = prompt_cmd_local(pwd)
+                messages = _build_messages(sys_prompt, mem_ctx, user_text)
 
     if used_backend == "local":
         try:
@@ -380,9 +381,9 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
         try:
             data = json.loads(raw_output)
             res = CmdResult(
-                purpose=_sanitize_text(str(data.get("purpose", ""))),
-                command=str(data.get("command", "")).strip(),
-                risk=_sanitize_text(str(data.get("risk", ""))),
+                purpose=_sanitize_text(str(data.get("purpose") or "")),
+                command=str(data.get("command") or "").strip(),
+                risk=_sanitize_text(str(data.get("risk") or "")),
             )
         except (json.JSONDecodeError, ValueError):
             # Fallback jika terjadi hal tidak terduga
@@ -407,16 +408,15 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     # --------------------------------------------------------
     # Guard: safety check
     # --------------------------------------------------------
-    blocked, needs_confirm = _check_safety(res.command)
+    decision_obj = _check_safety(res.command)
 
-    if blocked:
+    if decision_obj.blocked:
         print_brief_error(
             "Command terdeteksi berbahaya dan ditolak oleh safety policy."
         )
         return 2
 
-    if needs_confirm:
-        decision_obj = evaluate_command(res.command, policy=SafetyPolicy())
+    if decision_obj.needs_confirm:
         allowed = _confirm_risky(res.command, decision_obj.flags)
         if not allowed:
             print_system("Dibatalkan oleh user.")
@@ -472,14 +472,13 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
             )
 
             # Re-evaluate safety setelah edit
-            blocked, needs_confirm = _check_safety(res.command)
-            if blocked:
+            decision_obj = _check_safety(res.command)
+            if decision_obj.blocked:
                 print_brief_error(
                     "Command hasil edit terdeteksi berbahaya dan ditolak."
                 )
                 return 2
-            if needs_confirm:
-                decision_obj = evaluate_command(res.command, policy=SafetyPolicy())
+            if decision_obj.needs_confirm:
                 allowed = _confirm_risky(res.command, decision_obj.flags)
                 if not allowed:
                     print_system("Dibatalkan oleh user.")

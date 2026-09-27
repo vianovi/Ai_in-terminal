@@ -29,6 +29,7 @@ from system_logic.terminal.ansi import (
     tag,
     term_size,
     wrap,
+    clear_screen,
 )
 
 
@@ -144,7 +145,6 @@ def print_chat_header(mode: str, current_route: str, plain: bool) -> None:
         current_route: Label route dari RouteInfo.label.
         plain        : Jika True, output polos.
     """
-    from system_logic.terminal.ansi import clear_screen
     clear_screen()
     if plain:
         print(f"SILI CHAT • {current_route}\n")

@@ -12,6 +12,8 @@ Exported:
     local_tokens_for_chat(user)     -> int
     api_tokens_oneshot()            -> int
     api_tokens_chat()               -> int
+    prompt_api_compact()            -> str
+    prompt_api_summarize()          -> str
 
 Catatan:
     local_tokens_for_cmd() yang sebelumnya ada di sini telah dihapus karena
@@ -113,6 +115,28 @@ def prompt_api_chat() -> str:
         f"{_FACTS_RULE}\n"
         f"{_EMOJI_RULE}\n"
         "CATATAN: Mode chat; boleh agak panjang, tapi jangan bertele-tele."
+    )
+
+
+def prompt_api_compact() -> str:
+    """System prompt untuk meringkas jawaban API yang terlalu panjang (oneshot)."""
+    return (
+        "Kamu adalah 'Sili Pinter 💍' di terminal. "
+        "Tulis ulang jawaban menjadi ringkas, dewasa, nyaman dibaca. "
+        "Aturan: maksimal kira-kira 5 baris terminal, "
+        "tapi jangan memotong langkah penting. "
+        "Jika perlu, gunakan 1–3 bullet pendek. Jangan menambah fakta baru."
+    )
+
+
+def prompt_api_summarize() -> str:
+    """System prompt untuk meringkas histori chat menjadi memori."""
+    return (
+        "Ringkas percakapan ini untuk memori singkat.\n"
+        "- Tulis dalam kalimat Bahasa Indonesia yang lengkap.\n"
+        "- Sebutkan topik utama + preferensi/keputusan user bila ada.\n"
+        "- Jangan simpan credential atau informasi rahasia.\n"
+        "- Jangan terlalu singkat (minimal ~20 kata)."
     )
 
 

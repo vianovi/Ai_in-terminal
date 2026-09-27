@@ -9,7 +9,7 @@ import socket
 import subprocess
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 from urllib.request import Request, urlopen
 
 from system_logic.core.utils import http_json
@@ -399,7 +399,8 @@ def _whois_summary(domain: str, *, timeout: int) -> tuple[dict[str, Any], str | 
 
 
 def _hibp_lookup(email_address: str, api_key: str, *, timeout: int) -> tuple[bool, dict[str, Any], str | None]:
-    url = f"https://haveibeenpwned.com/api/v3/breachedaccount/{email_address}?truncateResponse=false"
+    safe_email = quote(email_address)
+    url = f"https://haveibeenpwned.com/api/v3/breachedaccount/{safe_email}?truncateResponse=false"
     req = Request(
         url,
         method="GET",
