@@ -1,3 +1,4 @@
+from typing import Any
 """
 MON - System Monitoring & Intelligence Framework.
 

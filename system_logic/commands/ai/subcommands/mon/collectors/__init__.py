@@ -1,3 +1,4 @@
+from typing import Any
 """
 MON Collectors Package.
 Modul-modul sensor untuk membaca data sistem (Read-Only).

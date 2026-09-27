@@ -2,7 +2,7 @@ import shutil
 import socket
 import shlex
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Tuple
 from system_logic.terminal import ansi
 from .const import DENY_SUBSTRINGS, RISKY_REGEX, BAD_CONTROL_REGEX, VAR_PATTERN
 
@@ -24,11 +24,11 @@ def needs_extra_confirm(cmd: str) -> bool:
 def is_sudo(cmd: str) -> bool:
     return "sudo" in cmd.strip().split()
 
-def replace_vars(cmd_str: str, variables: dict) -> Tuple[str, bool, str]:
+def replace_vars(cmd_str: str, variables: dict[str, Any]) -> Tuple[str, bool, str]:
     missing = []
     notes = []
 
-    def repl(m):
+    def repl(m: Any) -> Any:
         key = m.group(1)
         if key not in variables:
             missing.append(key)
@@ -44,7 +44,7 @@ def replace_vars(cmd_str: str, variables: dict) -> Tuple[str, bool, str]:
     if notes: return cmd_str, False, "var_value_unsafe"
     return new_cmd, True, ""
 
-def run_preflight_checks(reqs: dict) -> bool:
+def run_preflight_checks(reqs: dict[str, Any]) -> bool:
     # 1. OS Check
     if "os" in reqs:
         wanted = [x.lower() for x in reqs["os"]]

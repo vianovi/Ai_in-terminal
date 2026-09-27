@@ -1,3 +1,4 @@
+from typing import Any
 """
 MON Constants - Path & Config Locations.
 Menggunakan centralized path management dari system_logic.core.paths

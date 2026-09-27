@@ -18,7 +18,7 @@ from system_logic.core.utils import http_json
 DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(?:\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$")
 
 
-def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> dict[str, Any]:
+def run(subcommand: str, args: list[str], cfg: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
     handlers = {
         "ip": _ip,
         "domain": _domain,
@@ -32,7 +32,7 @@ def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> di
     return fn(args, cfg)
 
 
-def _timeout(cfg: dict) -> int:
+def _timeout(cfg: dict[str, Any]) -> int:
     try:
         return max(3, min(30, int(cfg.get("xray", {}).get("timeout_seconds", 12))))
     except Exception:
@@ -59,7 +59,7 @@ def _warn_result(title: str, summary: str, findings: dict[str, Any], warnings: l
     }
 
 
-def _ip(args: list[str], cfg: dict) -> dict[str, Any]:
+def _ip(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Alamat IP belum diisi", "Cara pakai: xray osint ip <address>")
     target = args[0].strip()
@@ -140,7 +140,7 @@ def _ip(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _domain(args: list[str], cfg: dict) -> dict[str, Any]:
+def _domain(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Domain belum diisi", "Cara pakai: xray osint domain <domain>")
     domain = _normalize_domain(args[0])
@@ -177,7 +177,7 @@ def _domain(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _email(args: list[str], cfg: dict) -> dict[str, Any]:
+def _email(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Email belum diisi", "Cara pakai: xray osint email <email>")
     raw = args[0].strip()
@@ -222,7 +222,7 @@ def _email(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _web(args: list[str], cfg: dict) -> dict[str, Any]:
+def _web(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("URL belum diisi", "Cara pakai: xray osint web <url>")
     raw_url = args[0].strip()
@@ -263,7 +263,7 @@ def _web(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _phone(args: list[str], cfg: dict) -> dict[str, Any]:
+def _phone(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Nomor telepon belum diisi", "Cara pakai: xray osint phone <number>")
     raw = args[0].strip()

@@ -53,12 +53,14 @@ def _deep_merge(dst: dict[str, Any], src: Mapping[str, Any]) -> dict[str, Any]:
         if k not in dst:
             dst[k] = deepcopy(v)
             continue
-        if isinstance(dst.get(k), dict) and isinstance(v, Mapping):
-            _deep_merge(dst[k], v)  # type: ignore[arg-type]
+        
+        dst_val = dst.get(k)
+        if isinstance(dst_val, dict) and isinstance(v, Mapping):
+            _deep_merge(dst_val, v)
     return dst
 
 
-def load_config() -> dict:
+def load_config() -> dict[str, Any]:
     """Load config with backward-compatible defaults merged in."""
     ensure_dir(APP_DIR)
 

@@ -13,6 +13,8 @@ karena tidak dipakai di modul ini maupun modul lain dalam paket cmd.
 """
 from __future__ import annotations
 
+from typing import Any
+
 
 # ============================================================
 # Shared rule fragments
@@ -45,7 +47,7 @@ _RULE_JSON = (
 
 #: Schema ini dikirim ke Gemini via json_schema parameter di generate().
 #: Memaksa model output JSON valid tanpa perlu parsing heuristic.
-JSON_SCHEMA: dict = {
+JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "purpose": {"type": "string"},

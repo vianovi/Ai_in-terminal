@@ -12,6 +12,8 @@ Internal (tidak diexport):
 """
 from __future__ import annotations
 
+from typing import Any
+
 from system_logic.terminal.ansi import (
     c_bold,
     c_cyan,

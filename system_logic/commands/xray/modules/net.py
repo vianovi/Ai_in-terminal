@@ -26,7 +26,7 @@ SERVICE_HINTS = {
 }
 
 
-def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> dict[str, Any]:
+def run(subcommand: str, args: list[str], cfg: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
     handlers = {
         "lookup": _lookup,
         "trace": _trace,
@@ -60,21 +60,21 @@ def _warn(title: str, summary: str, findings: dict[str, Any], warnings: list[str
     }
 
 
-def _timeout(cfg: dict) -> float:
+def _timeout(cfg: dict[str, Any]) -> float:
     try:
         return max(0.2, min(2.0, float(cfg.get("xray", {}).get("socket_timeout_seconds", 0.6))))
     except Exception:
         return 0.6
 
 
-def _max_ports(cfg: dict) -> int:
+def _max_ports(cfg: dict[str, Any]) -> int:
     try:
         return max(1, min(24, int(cfg.get("xray", {}).get("max_scan_ports", 12))))
     except Exception:
         return 12
 
 
-def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
+def _lookup(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Target belum diisi", "Cara pakai: xray net lookup <domain/ip>")
     target = args[0].strip()
@@ -97,7 +97,7 @@ def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
         findings["host"] = host
         try:
             infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-            addresses = sorted({item[4][0] for item in infos})
+            addresses = sorted({str(item[4][0]) for item in infos})
             findings["addresses"] = addresses
             findings["reverse"] = {addr: _reverse_lookup(addr, warnings) for addr in addresses[:8]}
         except socket.gaierror as ex:
@@ -111,7 +111,7 @@ def _lookup(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _trace(args: list[str], cfg: dict) -> dict[str, Any]:
+def _trace(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Target belum diisi", "Cara pakai: xray net trace <host>")
     target = args[0].strip()
@@ -147,7 +147,7 @@ def _trace(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
+def _scan(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if not args:
         return _error("Target belum diisi", "Cara pakai: xray net scan <host> [--ports 22,80,443]")
     target = args[0].strip()
@@ -203,7 +203,7 @@ def _scan(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _arp(args: list[str], cfg: dict) -> dict[str, Any]:
+def _arp(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     warnings: list[str] = []
     entries = _read_proc_arp()
     if not entries:
@@ -219,7 +219,7 @@ def _arp(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _monitor(args: list[str], cfg: dict) -> dict[str, Any]:
+def _monitor(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     warnings: list[str] = []
     counters = _psutil_net_counters()
     if counters is None:
@@ -288,7 +288,7 @@ def _reverse_lookup(address: str, warnings: list[str]) -> str | None:
         return None
 
 
-def _parse_ports(args: list[str], cfg: dict) -> tuple[list[int], list[str]]:
+def _parse_ports(args: list[str], cfg: dict[str, Any]) -> tuple[list[int], list[str]]:
     warnings: list[str] = []
     ports = COMMON_PORTS[: _max_ports(cfg)]
     i = 0
@@ -334,7 +334,7 @@ def _resolve_for_scan(host: str) -> tuple[str | None, str | None]:
     try:
         infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
         for item in infos:
-            address = item[4][0]
+            address = str(item[4][0])
             if address:
                 return address, None
     except socket.gaierror as ex:

@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from system_logic.terminal import ansi
 from system_logic.core.paths import MON_HISTORY_DB
@@ -161,7 +161,7 @@ def run_disk_report(args: List[str]) -> int:
         print(f"\n{ansi.tag(name, ansi.c_cyan())} {ansi.c_dim()}({size}, {tran}){ansi.c_reset()}")
         print(f"  Model         : {model}")
 
-        def _sh(cmd: str) -> tuple:
+        def _sh(cmd: str) -> tuple[Any, ...]:
             try:
                 p = subprocess.run(
                     cmd.split(),
@@ -290,6 +290,7 @@ def run_sensors_dump() -> int:
     try:
         import psutil
     except ImportError:
+        pass
         ansi.print_brief_error("psutil belum terpasang – MON tidak bisa jalan tanpa ini.")
         print("Install Fedora: sudo dnf install python3-psutil")
         return 1
@@ -328,14 +329,14 @@ def run_sensors_dump() -> int:
         else:
             print(f"  Keys: {', '.join(fkeys)}")
             for k in fkeys:
-                entries = fans.get(k, [])
+                f_entries = fans.get(k, [])
                 print(f"\n  {ansi.c_cyan()}{k}{ansi.c_reset()}")
-                if not entries:
+                if not f_entries:
                     print("    (no entries)")
                     continue
-                for e in entries[:16]:
-                    lab = (getattr(e, "label", "") or "-").strip()
-                    cur = getattr(e, "current", None)
+                for f_e in f_entries[:16]:
+                    lab = (getattr(f_e, "label", "") or "-").strip()
+                    cur = getattr(f_e, "current", None)
                     print(f"    - {lab:<18} rpm={cur}")
     except Exception:
         print("  (error reading fans)")
@@ -376,6 +377,7 @@ def run_net_live_dashboard(args: List[str]) -> int:
     try:
         import psutil  # noqa: F401
     except ImportError:
+        pass
         ansi.print_brief_error("Fitur monitoring butuh library 'psutil'.")
         print("Install (Fedora): sudo dnf install python3-psutil")
         return 1
@@ -567,9 +569,9 @@ def run_net_live_dashboard(args: List[str]) -> int:
 # Private helpers
 # ==========================================================
 
-def _get_full_wifi_stats() -> dict:
+def _get_full_wifi_stats() -> dict[str, Any]:
     """Get comprehensive WiFi stats via iw commands."""
-    result = {
+    result: dict[str, Any] = {
         "ok":           False,
         "ssid":         None,
         "signal_dbm":   None,
@@ -696,7 +698,7 @@ def _format_bitrate(bps: float) -> str:
     return f"{bps/1_000_000:.1f} Mbps"
 
 
-def _lsblk_disks() -> List[dict]:
+def _lsblk_disks() -> List[dict[str, Any]]:
     """Get disk list via lsblk."""
     import json
 
@@ -733,9 +735,9 @@ def _lsblk_disks() -> List[dict]:
         return []
 
 
-def _parse_smart_health(smart_a: str, smart_h: str) -> dict:
+def _parse_smart_health(smart_a: str, smart_h: str) -> dict[str, Any]:
     """Parse smartctl output untuk health info."""
-    out: dict = {
+    out: dict[str, Any] = {
         "health_text":  "Unknown",
         "health_color": ansi.c_dim(),
         "health_pct":   None,

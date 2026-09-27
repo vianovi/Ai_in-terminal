@@ -40,7 +40,7 @@ class XrayOptions:
         }
 
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     args, opts, parse_error = _parse_global_options(argv or [])
     if parse_error:
         print_brief_error(parse_error)
@@ -145,7 +145,11 @@ def _parse_global_options(argv: list[str]) -> tuple[list[str], XrayOptions, str 
         if arg == "--export":
             opts.export_requested = True
             if i + 1 < len(argv) and not argv[i + 1].startswith("-"):
-                opts.export_path = argv[i + 1]
+                val = argv[i + 1].lower()
+                if val in ("html", "json", "txt"):
+                    opts.export_format = val
+                else:
+                    opts.export_path = argv[i + 1]
                 i += 2
             else:
                 i += 1
@@ -198,10 +202,9 @@ def _export_result(result: dict[str, Any], opts: XrayOptions) -> Path:
     fmt = _resolve_export_format(opts)
     path = _resolve_export_path(result, opts, fmt)
     if fmt == "html":
-        from system_logic.commands.xray.html_exporter import generate_html_report
+        from system_logic.commands.xray.html_exporter import generate_report
 
-        html_content = generate_html_report(result)
-        atomic_write_text(path, html_content)
+        generate_report(result, str(path))
     elif fmt == "txt":
         atomic_write_text(path, ui.result_to_text(result))
     else:

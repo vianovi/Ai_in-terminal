@@ -14,7 +14,7 @@ MAX_STRING_BYTES = 5 * 1024 * 1024
 MAX_ENTROPY_BYTES = 50 * 1024 * 1024
 
 
-def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> dict[str, Any]:
+def run(subcommand: str, args: list[str], cfg: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
     handlers = {
         "analyze": _analyze,
         "hash": _hash,
@@ -48,7 +48,7 @@ def _path_arg(args: list[str], usage: str) -> tuple[Path | None, dict[str, Any] 
     return path, None
 
 
-def _hash(args: list[str], cfg: dict) -> dict[str, Any]:
+def _hash(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray file hash <file>")
     if err:
         return err
@@ -69,7 +69,7 @@ def _hash(args: list[str], cfg: dict) -> dict[str, Any]:
     }
 
 
-def _strings(args: list[str], cfg: dict) -> dict[str, Any]:
+def _strings(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray file strings <file> [--min-len N] [--limit N]")
     if err:
         return err
@@ -95,7 +95,7 @@ def _strings(args: list[str], cfg: dict) -> dict[str, Any]:
     }
 
 
-def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
+def _entropy(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray file entropy <file>")
     if err:
         return err
@@ -128,7 +128,7 @@ def _entropy(args: list[str], cfg: dict) -> dict[str, Any]:
     }
 
 
-def _analyze(args: list[str], cfg: dict) -> dict[str, Any]:
+def _analyze(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray file analyze <file>")
     if err:
         return err

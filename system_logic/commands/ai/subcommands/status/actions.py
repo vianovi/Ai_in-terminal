@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import time
 from urllib.error import HTTPError, URLError
@@ -11,7 +13,7 @@ from system_logic.backends.api_gemini import generate as gemini_generate
 from .models import Snapshot
 
 
-def _post_json(url: str, payload: dict, timeout_s: float) -> tuple[bool, dict, str, int]:
+def _post_json(url: str, payload: dict[str, Any], timeout_s: float) -> tuple[bool, dict[str, Any], str, int]:
     t0 = time.perf_counter()
     try:
         data = json.dumps(payload).encode("utf-8")
@@ -36,7 +38,7 @@ def _post_json(url: str, payload: dict, timeout_s: float) -> tuple[bool, dict, s
         return False, {}, f"{type(ex).__name__}: {ex}", dt
 
 
-def deep_local(cfg: dict, snap: Snapshot) -> tuple[bool, str]:
+def deep_local(cfg: dict[str, Any], snap: Snapshot) -> tuple[bool, str]:
     host = snap.local.host.rstrip("/")
     model = local_model_for(cfg, "ask") or snap.routing.local_ask or "llama3.2:latest"
     payload = {
@@ -61,14 +63,14 @@ def deep_local(cfg: dict, snap: Snapshot) -> tuple[bool, str]:
     return True, f"LOCAL deep test OK ({ms}ms): {content.replace('\n',' ')[:180]}"
 
 
-def deep_api(cfg: dict, snap: Snapshot) -> tuple[bool, str]:
+def deep_api(cfg: dict[str, Any], snap: Snapshot) -> tuple[bool, str]:
     # Saat ini implementnya untuk Gemini saja (karena backend kamu yang jelas ada validator+generate).
     if (snap.api.provider or "").lower() != "gemini":
         return False, f"Deep API test belum didukung untuk provider '{snap.api.provider}'."
 
     t0 = time.perf_counter()
     try:
-        out = gemini_generate(cfg, "ping", max_output_tokens=16)
+        out = gemini_generate(cfg, [{"role": "user", "content": "ping"}], timeout=10, max_output_tokens=16)
         ms = int((time.perf_counter() - t0) * 1000)
         txt = str(out).strip().replace("\n", " ")
         if len(txt) > 180:

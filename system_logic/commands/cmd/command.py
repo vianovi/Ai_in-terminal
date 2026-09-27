@@ -39,6 +39,8 @@ Bug yang difix vs versi lama:
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import os
 import re
@@ -174,7 +176,7 @@ def _parse_model_output(raw: str) -> CmdResult:
     return CmdResult(purpose="", command=lines[0] if lines else "", risk="")
 
 
-def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict]:
+def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict[str, Any]]:
     """
     Bangun daftar pesan untuk dikirim ke model.
 
@@ -203,7 +205,7 @@ def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict]
 # Internal: Generate wrappers
 # ============================================================
 
-def _generate_api(cfg: dict, messages: list[dict]) -> str:
+def _generate_api(cfg: dict[str, Any], messages: list[dict[str, Any]]) -> str:
     """
     Generate via Gemini API dengan json_schema untuk enforce JSON output.
 
@@ -228,7 +230,7 @@ def _generate_api(cfg: dict, messages: list[dict]) -> str:
     return raw
 
 
-def _generate_local(cfg: dict, messages: list[dict]) -> str:
+def _generate_local(cfg: dict[str, Any], messages: list[dict[str, Any]]) -> str:
     """
     Generate via Ollama lokal.
 
@@ -260,7 +262,7 @@ def _check_safety(command: str) -> tuple[bool, bool]:
     return decision.blocked, decision.needs_confirm
 
 
-def _confirm_risky(command: str, flags: tuple) -> bool:
+def _confirm_risky(command: str, flags: tuple[Any, ...]) -> bool:
     """
     Minta konfirmasi eksplisit dari user untuk command berisiko.
 
@@ -282,7 +284,7 @@ def _confirm_risky(command: str, flags: tuple) -> bool:
 # Entry point
 # ============================================================
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     """
     Entry point utama untuk command `cmd`.
 
@@ -434,7 +436,7 @@ def handle(argv: list[str], cfg: dict) -> int:
         # --- run ---
         if choice in ("", "run", "r"):
             try:
-                result: subprocess.CompletedProcess = run_shell_command(
+                result: subprocess.CompletedProcess[Any] = run_shell_command(
                     res.command, cfg=cfg
                 )
                 return result.returncode

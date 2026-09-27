@@ -10,6 +10,8 @@ Prinsip:
 
 from __future__ import annotations
 
+from typing import Any
+
 import time
 from pathlib import Path
 
@@ -213,7 +215,7 @@ def action_sync(root: Path, rebase: bool) -> int:
             f"{ansi.tag('INFO', ansi.c_cyan())} "
             "Upstream belum diset untuk branch ini."
         ))
-        print(wrap("Saran: set upstream dulu, mis: git push -u origin <branch>"))
+        print(wrap("Saran: set[Any] upstream dulu, mis: git push -u origin <branch>"))
         return 2
 
     if snap.is_dirty:

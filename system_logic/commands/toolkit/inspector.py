@@ -90,14 +90,15 @@ def _inspect_ssl(hostname: str, port: int, timeout: float = 5.0) -> dict[str, An
     try:
         with socket.create_connection((hostname, port), timeout=timeout) as sock:
             with context.wrap_socket(sock, server_hostname=hostname) as ssock:
-                cert = ssock.getpeercert()
+                cert = dict(ssock.getpeercert() or {})
+                if not cert: return {"valid": False, "error": "No certificate returned."}
                 cipher = ssock.cipher()
                 version = ssock.version()
 
-                subject = _dict_from_ssl_dn(cert.get("subject", ()))
-                issuer = _dict_from_ssl_dn(cert.get("issuer", ()))
-                not_before_str = cert.get("notBefore")
-                not_after_str = cert.get("notAfter")
+                subject = _dict_from_ssl_dn(cert.get("subject", ())) # type: ignore
+                issuer = _dict_from_ssl_dn(cert.get("issuer", ())) # type: ignore
+                not_before_str = str(cert.get("notBefore", ""))
+                not_after_str = str(cert.get("notAfter", ""))
 
                 days_remaining = None
                 is_expired = False
@@ -150,7 +151,7 @@ def _inspect_ssl(hostname: str, port: int, timeout: float = 5.0) -> dict[str, An
         }
 
 
-def _dict_from_ssl_dn(dn_tuple: tuple) -> dict[str, str]:
+def _dict_from_ssl_dn(dn_tuple: tuple[Any, ...]) -> dict[str, str]:
     res = {}
     for rdn in dn_tuple:
         for k, v in rdn:

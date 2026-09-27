@@ -14,7 +14,7 @@ CHANGELOG dari versi JSON:
 from __future__ import annotations
 
 from datetime import date as _date, datetime as _dt, timedelta as _timedelta
-from typing import Optional
+from typing import Any, Optional
 
 from system_logic.core.paths import (
     MON_HISTORY_DB,
@@ -70,7 +70,7 @@ def _auto_migrate_if_needed() -> None:
 
 
 # Initialize database schema dan check migration (LAZY - tidak blocking)
-def _ensure_db_initialized():
+def _ensure_db_initialized() -> Any:
     """Lazy initialization - hanya jalan saat pertama kali dipakai."""
     ensure_dir(MON_HISTORY_DB.parent)
     if not MON_HISTORY_DB.exists():
@@ -329,7 +329,7 @@ def pick_date_interactive(dates: list[str], title: str = "Pilih tanggal") -> Opt
 # UTILITY / DEBUG
 # ==========================================================
 
-def get_database_stats() -> dict:
+def get_database_stats() -> dict[str, Any]:
     """Get statistik database untuk monitoring."""
     import sqlite3
 

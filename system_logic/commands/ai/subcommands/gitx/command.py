@@ -11,6 +11,8 @@ Semua business logic didelegasikan ke:
 
 from __future__ import annotations
 
+from typing import Any
+
 from pathlib import Path
 
 from system_logic.terminal import ansi
@@ -32,7 +34,7 @@ from .actions.ai import (
 )
 
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     """
     Main entry point untuk 'ai gitx'.
     Dipanggil oleh registry.dispatch().

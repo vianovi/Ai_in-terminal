@@ -5,20 +5,21 @@ secrets.fish
 *.env
 *.key
 
-# python
+# python & cache
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
 
-# editor
+# editor & ide
 .vscode/
+.idea/
 
-# workspace
+# workspace & local files
 workspace/
-
-# workspace = file lokal/dev, jangan masuk repo
 /workspace/*.json
 /workspace/*.fish
-
-# python noise
-__pycache__/
-*.pyc

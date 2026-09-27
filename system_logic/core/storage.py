@@ -1,4 +1,5 @@
 from __future__ import annotations
+import typing
 
 import json
 import os
@@ -63,7 +64,7 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
         # Cleanup on failures
         if tmp_path is not None and tmp_path.exists() and tmp_path != path:
             try:
-                tmp_path.unlink(missing_ok=True)  # type: ignore[arg-type]
+                tmp_path.unlink(missing_ok=True)
             except Exception:
                 pass
 
@@ -96,9 +97,9 @@ def read_json_safe(path: Path, *, default: Any = None, encoding: str = "utf-8") 
 # ============================================================
 
 @contextmanager
-def file_lock(lock_path):
+def file_lock(lock_path: str | Path) -> typing.Iterator[None]:
     """Context manager untuk file locking dengan fcntl."""
-    lock_path = Path(lock_path)
+    lock_path = Path(str(lock_path))
 
     # Ensure parent directory exists
     try:
@@ -121,9 +122,9 @@ def file_lock(lock_path):
             pass
 
 
-def init_mon_history_db(db_path) -> None:
+def init_mon_history_db(db_path: str | Path) -> None:
     """Initialize MON history database schema."""
-    db_path = Path(db_path)
+    db_path = Path(str(db_path))
 
     # Ensure directory exists
     try:
@@ -158,8 +159,8 @@ def init_mon_history_db(db_path) -> None:
 
 
 def snapshot_metric_sql(
-    db_path,
-    lock_path,
+    db_path: str | Path,
+    lock_path: str | Path,
     category: str,
     item_id: str,
     metric: str,
@@ -171,8 +172,8 @@ def snapshot_metric_sql(
 
     LAZY INIT: Database hanya dibuat saat fungsi ini dipanggil pertama kali.
     """
-    db_path = Path(db_path)
-    lock_path = Path(lock_path)
+    db_path = Path(str(db_path))
+    lock_path = Path(str(lock_path))
 
     today = date.today().isoformat()
     now = datetime.now().isoformat()
@@ -213,14 +214,14 @@ def snapshot_metric_sql(
 
 
 def get_metric_value_sql(
-    db_path,
+    db_path: str | Path,
     category: str,
     item_id: str,
     metric: str,
     date_iso: str
 ) -> Optional[float]:
     """Ambil nilai metric pada tanggal tertentu."""
-    db_path = Path(db_path)
+    db_path = Path(str(db_path))
 
     if not db_path.exists():
         return None
@@ -241,13 +242,13 @@ def get_metric_value_sql(
 
 
 def list_metric_dates_sql(
-    db_path,
+    db_path: str | Path,
     category: str,
     item_id: str,
     metric: str
 ) -> List[str]:
     """List semua tanggal yang ada untuk metric tertentu (sorted)."""
-    db_path = Path(db_path)
+    db_path = Path(str(db_path))
 
     if not db_path.exists():
         return []
@@ -267,12 +268,12 @@ def list_metric_dates_sql(
         conn.close()
 
 
-def get_all_metrics_sql(db_path) -> Dict[str, Any]:
+def get_all_metrics_sql(db_path: str | Path) -> Dict[str, Any]:
     """
     Get semua data dalam format dict (untuk migration dari JSON).
     Returns: {"category": {"item_id": {"metric": {"date": value}}}}
     """
-    db_path = Path(db_path)
+    db_path = Path(str(db_path))
 
     if not db_path.exists():
         return {}
@@ -300,14 +301,14 @@ def get_all_metrics_sql(db_path) -> Dict[str, Any]:
         conn.close()
 
 
-def migrate_json_to_sqlite(json_path, db_path, lock_path) -> int:
+def migrate_json_to_sqlite(json_path: str | Path, db_path: str | Path, lock_path: str | Path) -> int:
     """
     Migrate data dari JSON lama ke SQLite baru.
     Returns: jumlah records yang di-migrate.
     """
-    json_path = Path(json_path)
-    db_path = Path(db_path)
-    lock_path = Path(lock_path)
+    json_path = Path(str(json_path))
+    db_path = Path(str(db_path))
+    lock_path = Path(str(lock_path))
 
     if not json_path.exists():
         return 0

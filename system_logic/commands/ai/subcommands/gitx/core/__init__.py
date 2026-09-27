@@ -1,3 +1,4 @@
+from typing import Any
 """
 GitX Core Package.
 Git engine, subprocess helpers, RepoSnapshot.

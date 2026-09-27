@@ -43,10 +43,7 @@ if TYPE_CHECKING:
 else:
     psutil_type = None
 
-try:
-    import psutil  # type: ignore
-except ImportError:
-    psutil = None
+import psutil
 
 from . import config
 
@@ -87,7 +84,7 @@ class SentinelEngine:
         self.log_path = Path(log_path_str)
 
         # Whitelist — tidak akan di-kill di Phase 4
-        self.whitelist: set = set(self.settings.get("whitelist", []))
+        self.whitelist: set[Any] = set(self.settings.get("whitelist", []))
         if psutil:
             try:
                 self.whitelist.add(psutil.Process(os.getpid()).name())

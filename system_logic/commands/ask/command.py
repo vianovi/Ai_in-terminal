@@ -43,6 +43,8 @@ Bug yang difix vs versi lama:
 """
 from __future__ import annotations
 
+from typing import Any
+
 import os
 import re
 
@@ -119,7 +121,7 @@ def _full_system(sys_prompt: str, mem_ctx: str) -> str:
     return sys_prompt
 
 
-def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict]:
+def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict[str, Any]]:
     """
     Bangun daftar pesan untuk dikirim ke model.
 
@@ -140,7 +142,7 @@ def _build_messages(sys_prompt: str, mem_ctx: str, user_text: str) -> list[dict]
     ]
 
 
-def _build_history(sys_prompt: str, mem_ctx: str) -> list[dict]:
+def _build_history(sys_prompt: str, mem_ctx: str) -> list[dict[str, Any]]:
     """
     Bangun history awal untuk chat mode (hanya system message).
     User message akan di-append per turn di dalam chat loop.
@@ -155,7 +157,7 @@ def _build_history(sys_prompt: str, mem_ctx: str) -> list[dict]:
     return [{"role": "system", "content": _full_system(sys_prompt, mem_ctx)}]
 
 
-def _compact_api_answer(cfg: dict, original_user: str, answer: str) -> str:
+def _compact_api_answer(cfg: dict[str, Any], original_user: str, answer: str) -> str:
     """
     Opsional: ringkas jawaban API yang terlalu panjang agar nyaman di terminal.
     Hanya dilakukan jika jawaban > 8 baris atau > 900 karakter.
@@ -198,7 +200,7 @@ def _compact_api_answer(cfg: dict, original_user: str, answer: str) -> str:
 
 
 def _render_oneshot(
-    cfg: dict,
+    cfg: dict[str, Any],
     user_text: str,
     backend: str,
     answer: str,
@@ -231,7 +233,7 @@ def _render_oneshot(
 # Entry point
 # ============================================================
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     """
     Entry point utama untuk command `ask`.
 
@@ -279,7 +281,7 @@ def handle(argv: list[str], cfg: dict) -> int:
 # Oneshot
 # ============================================================
 
-def _oneshot(cfg: dict, text: str, plain: bool = False) -> int:
+def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
     """
     Mode oneshot: satu pertanyaan, satu jawaban, langsung keluar.
 
@@ -378,7 +380,7 @@ def _oneshot(cfg: dict, text: str, plain: bool = False) -> int:
 # Chat loop
 # ============================================================
 
-def _chat_loop(cfg: dict, plain: bool = False) -> int:
+def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
     """
     Mode chat interaktif dengan alt-screen.
 
@@ -546,9 +548,9 @@ def _chat_loop(cfg: dict, plain: bool = False) -> int:
 # ============================================================
 
 def _try_save_memory(
-    cfg: dict,
+    cfg: dict[str, Any],
     mode: str,
-    history: list[dict],
+    history: list[dict[str, Any]],
     used_api: bool,
 ) -> None:
     """

@@ -34,7 +34,7 @@ XRAY_SYSTEM_PROMPTS: dict[str, str] = {
 }
 
 
-def interpret_result(cfg: dict, result: dict[str, Any]) -> tuple[bool, str]:
+def interpret_result(cfg: dict[str, Any], result: dict[str, Any]) -> tuple[bool, str]:
     xray_cfg = cfg.get("xray", {}) if isinstance(cfg.get("xray"), dict) else {}
     provider = str(xray_cfg.get("provider") or "gemini").strip().lower()
     model = normalize_model_id(str(xray_cfg.get("model") or "gemini-2.5-flash"))

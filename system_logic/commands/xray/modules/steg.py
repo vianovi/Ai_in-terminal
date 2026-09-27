@@ -9,7 +9,7 @@ from typing import Any
 MAX_LSB_PIXELS = 200_000
 
 
-def run(subcommand: str, args: list[str], cfg: dict, opts: dict[str, Any]) -> dict[str, Any]:
+def run(subcommand: str, args: list[str], cfg: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
     handlers = {
         "detect": _detect,
         "extract": _extract,
@@ -53,7 +53,7 @@ def _path_arg(args: list[str], usage: str) -> tuple[Path | None, dict[str, Any] 
     return path, None
 
 
-def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
+def _detect(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray steg detect <file>")
     if err:
         return err
@@ -91,7 +91,7 @@ def _detect(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _extract(args: list[str], cfg: dict) -> dict[str, Any]:
+def _extract(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray steg extract <file>")
     if err:
         return err
@@ -110,7 +110,7 @@ def _extract(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
+def _embed(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     if len(args) < 2:
         return _error("Argumen embed belum lengkap", "Cara pakai: xray steg embed <file> <message> [--output path]")
     source = Path(args[0]).expanduser()
@@ -126,7 +126,7 @@ def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
         return _error("Output sudah ada", f"Output sudah ada, pilih path lain: {output}")
 
     try:
-        from stegano import lsb
+        from stegano import lsb  # type: ignore[import-untyped]
     except Exception as ex:
         return _warn(
             "Embed Steg",
@@ -157,7 +157,7 @@ def _embed(args: list[str], cfg: dict) -> dict[str, Any]:
     )
 
 
-def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
+def _meta(args: list[str], cfg: dict[str, Any]) -> dict[str, Any]:
     path, err = _path_arg(args, "Cara pakai: xray steg meta <file>")
     if err:
         return err
@@ -178,7 +178,7 @@ def _meta(args: list[str], cfg: dict) -> dict[str, Any]:
     try:
         with Image.open(path) as img:
             findings.update(_image_basic_info(img))
-            pil_info = {str(k): str(v) for k, v in img.info.items() if k.lower() not in ("icc_profile",)}
+            pil_info = {str(k): str(v) for k, v in img.info.items() if str(k).lower() not in ("icc_profile",)}
             if pil_info:
                 findings["pil_info"] = pil_info
     except Exception as ex:

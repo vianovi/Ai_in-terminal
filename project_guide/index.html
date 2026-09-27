@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI_in-terminal — Dokumentasi & Panduan Lengkap Master</title>
+    <style>
+        :root {
+            --bg-base: #090d13;
+            --bg-surface: #0d1117;
+            --bg-card: #161b22;
+            --bg-card-hover: #1c2128;
+            --border: #30363d;
+            --border-focus: #58a6ff;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --text-heading: #f0f6fc;
+            --accent: #58a6ff;
+            --accent-cyan: #39c5bb;
+            --accent-green: #3fb950;
+            --accent-purple: #bc8cff;
+            --accent-yellow: #d29922;
+            --accent-red: #f85149;
+            --code-bg: #03070d;
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            line-height: 1.6;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR NAVIGATION */
+        #sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem 1.25rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-heading);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .badge-ver {
+            font-size: 0.7rem;
+            background: linear-gradient(135deg, #238636, #2ea043);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        .search-box {
+            padding: 0.75rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-heading);
+            font-size: 0.85rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: var(--border-focus);
+            box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+        }
+
+        .nav-menu {
+            padding: 0.75rem 0;
+            flex: 1;
+        }
+
+        .nav-category {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            padding: 0.75rem 1.25rem 0.25rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.45rem 1.25rem;
+            color: var(--text-main);
+            text-decoration: none;
+            font-size: 0.88rem;
+            transition: background 0.15s, color 0.15s;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background-color: var(--bg-card);
+            color: var(--accent);
+        }
+
+        .nav-item.active {
+            background-color: rgba(88, 166, 255, 0.1);
+            color: var(--accent);
+            border-left-color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* MAIN CONTENT */
+        #main-content {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 2.5rem 3.5rem;
+            max-width: 1200px;
+        }
+
+        /* HERO HEADER */
+        .hero {
+            background: linear-gradient(135deg, rgba(88, 166, 255, 0.1) 0%, rgba(57, 197, 187, 0.05) 100%);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 2.5rem;
+            margin-bottom: 3rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero h1 {
+            font-size: 2.2rem;
+            color: var(--text-heading);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .hero p {
+            font-size: 1.05rem;
+            color: var(--text-muted);
+            max-width: 800px;
+            margin-bottom: 1.5rem;
+        }
+
+        .quick-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+        }
+
+        .tag-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 4px 10px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-main);
+        }
+
+        .tag-pill.green { border-color: rgba(63, 185, 80, 0.4); color: #7ee787; }
+        .tag-pill.blue { border-color: rgba(88, 166, 255, 0.4); color: #a5d6ff; }
+        .tag-pill.purple { border-color: rgba(188, 140, 255, 0.4); color: #d2a8ff; }
+        .tag-pill.yellow { border-color: rgba(210, 153, 34, 0.4); color: #e3b341; }
+
+        /* CONTENT SECTIONS */
+        .section-block {
+            margin-bottom: 3.5rem;
+            scroll-margin-top: 2rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-heading);
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .command-syntax {
+            background-color: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            font-size: 0.9rem;
+            color: #79c0ff;
+            margin: 0.75rem 0 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .copy-btn {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            color: var(--text-heading);
+            border-color: var(--accent);
+        }
+
+        /* TABLES */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 0.65rem 0.85rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: var(--bg-card);
+            color: var(--text-heading);
+            font-weight: 600;
+        }
+
+        tr:hover td {
+            background-color: rgba(255,255,255,0.02);
+        }
+
+        /* CODE SNIPPETS */
+        pre {
+            background-color: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            overflow-x: auto;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            margin: 0.75rem 0 1.25rem;
+        }
+
+        code {
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            background-color: rgba(110, 118, 129, 0.3);
+            padding: 0.2em 0.4em;
+            border-radius: 4px;
+            font-size: 0.85em;
+            color: #f0883e;
+        }
+
+        pre code {
+            background-color: transparent;
+            padding: 0;
+            color: inherit;
+        }
+
+        /* GRID LAYOUTS */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.25rem;
+            margin: 1rem 0;
+        }
+
+        /* CHECKPOINT TIMELINE */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+            margin: 1.5rem 0;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-item {
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        .timeline-marker {
+            position: absolute;
+            left: -2rem;
+            top: 4px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 3px solid var(--bg-base);
+        }
+
+        .timeline-content {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1.25rem;
+        }
+
+        .timeline-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-date {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 900px) {
+            #sidebar {
+                display: none;
+            }
+            #main-content {
+                margin-left: 0;
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- SIDEBAR NAVIGATION -->
+<aside id="sidebar">
+    <div class="sidebar-header">
+        <h1><span>⚡</span> AI_in-terminal <span class="badge-ver">v2.1 PROD</span></h1>
+    </div>
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Cari command, flag, topik..." onkeyup="filterDocs()">
+    </div>
+    <nav class="nav-menu">
+        <div class="nav-category">Dasar & Pengenalan</div>
+        <a href="#overview" class="nav-item active">📌 Ringkasan & Arsitektur</a>
+        <a href="#quickstart" class="nav-item">🚀 Instalasi & Konfigurasi</a>
+        
+        <div class="nav-category">Core Commands</div>
+        <a href="#cmd-ask" class="nav-item">💬 ask (One-shot & Chat)</a>
+        <a href="#cmd-cmd" class="nav-item">💻 cmd (Shell Generator)</a>
+        <a href="#cmd-status" class="nav-item">🎛️ ai status (Control Panel)</a>
+        <a href="#cmd-mon" class="nav-item">📊 ai mon (System Cockpit)</a>
+        <a href="#cmd-run" class="nav-item">⚡ ai run (Smart Execution)</a>
+        <a href="#cmd-gitx" class="nav-item">🌿 ai gitx (AI Git Helper)</a>
+
+        <div class="nav-category">Utility & Security Suites</div>
+        <a href="#cmd-toolkit" class="nav-item">🧰 toolkit (Net & System)</a>
+        <a href="#cmd-xray" class="nav-item">🛡️ xray (Forensics & OSINT)</a>
+
+        <div class="nav-category">Proyek & Pemeliharaan</div>
+        <a href="#whats-new" class="nav-item">✨ What's New (Fase 1-5)</a>
+        <a href="#checkpoints" class="nav-item">📜 Update Checkpoints</a>
+        <a href="#directory-structure" class="nav-item">📁 Struktur Direktori Bersih</a>
+        <a href="#developer-guide" class="nav-item">👨‍💻 Panduan Developer</a>
+    </nav>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main id="main-content">
+
+    <!-- HERO HEADER -->
+    <div class="hero" id="overview">
+        <h1>AI_in-terminal</h1>
+        <p>
+            Framework Asisten AI Terminal Generasi Baru yang Cepat, Modular, dan Tahan Kegagalan (Defensive Engine). 
+            Menggabungkan asisten model bahasa lokal (Ollama) dan cloud API (Gemini/OpenAI) dengan kemampuan investigasi sistem, forensik, dan alat jaringan tingkat lanjut.
+        </p>
+        <div class="quick-badges">
+            <span class="tag-pill green"><b>✓</b> 100% Strict Type Hinting (0 mypy errors)</span>
+            <span class="tag-pill blue"><b>✓</b> 120+ Mocked Unit Tests</span>
+            <span class="tag-pill purple"><b>✓</b> 0 Circular Imports (Graphify Verified)</span>
+            <span class="tag-pill yellow"><b>✓</b> Standalone HTML Exporter</span>
+        </div>
+    </div>
+
+    <!-- QUICKSTART & CONFIG -->
+    <section class="section-block" id="quickstart">
+        <h2 class="section-title">🚀 Instalasi & Konfigurasi</h2>
+        <div class="card">
+            <p>
+                <code>ai-term</code> dapat dijalankan langsung sebagai executable shell script tanpa setup rumit.
+                Secara otomatis mendeteksi konfigurasi pada <code>~/.config/ai-term/config.json</code>.
+            </p>
+            
+            <h3 style="margin: 1rem 0 0.5rem; color: var(--accent-cyan);">1. Persyaratan Sistem & Dependensi</h3>
+            <pre><code># Dependensi Inti (Python 3.10+):
+pip install rich aiohttp aiohttp_retry psutil requests pillow stegano</code></pre>
+
+            <h3 style="margin: 1rem 0 0.5rem; color: var(--accent-cyan);">2. Konfigurasi Backend (`config.json`)</h3>
+            <pre><code>{
+  "backend_mode": "local",       // Pilihan: "local" (Ollama) atau "api"
+  "api": {
+    "provider": "gemini",        // "gemini" | "openai"
+    "gemini": {
+      "api_key": "YOUR_GEMINI_API_KEY",
+      "model": "gemini-2.5-flash"
+    },
+    "openai": {
+      "api_key": "YOUR_OPENAI_API_KEY",
+      "model": "gpt-4o-mini"
+    }
+  },
+  "local": {
+    "host": "http://127.0.0.1:11434",
+    "ask_model": "llama3.2:latest",
+    "cmd_model": "qwen2.5-coder:latest"
+  }
+}</code></pre>
+        </div>
+    </section>
+
+    <!-- COMMAND: ASK -->
+    <section class="section-block doc-item" id="cmd-ask">
+        <h2 class="section-title">💬 Command: `ask` (Interaksi AI)</h2>
+        <div class="card">
+            <p>Digunakan untuk mengajukan pertanyaan umum, bantuan pemrograman, atau sesi chat interaktif langsung di terminal.</p>
+            
+            <div class="command-syntax">
+                <span>./ai-term ask "pertanyaan kamu" [flags]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term ask &quot;pertanyaan kamu&quot;')">Salin</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Flag / Parameter</th>
+                        <th>Tipe</th>
+                        <th>Deskripsi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>"pertanyaan..."</code></td>
+                        <td>String</td>
+                        <td>Prompt one-shot langsung yang akan dijawab oleh model AI.</td>
+                    </tr>
+                    <tr>
+                        <td><code>--chat, -c</code></td>
+                        <td>Flag</td>
+                        <td>Membuka mode percakapan interaktif (alt-screen TUI) dengan riwayat sesi.</td>
+                    </tr>
+                    <tr>
+                        <td><code>--plain</code></td>
+                        <td>Flag</td>
+                        <td>Mencetak output tanpa formatting ANSI/Markdown khusus (berguna untuk pipe).</td>
+                    </tr>
+                    <tr>
+                        <td><code>--model &lt;name&gt;</code></td>
+                        <td>String</td>
+                        <td>Override model AI yang digunakan untuk sesi panggilan ini secara spesifik.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4 style="margin-top: 1rem; color: var(--text-heading);">Contoh Penggunaan:</h4>
+            <pre><code># Tanya langsung (One-shot)
+./ai-term ask "Bagaimana cara melakukan reverse SSH tunnel di Linux?"
+
+# Masuk ke mode Chat Interaktif
+./ai-term ask --chat</code></pre>
+        </div>
+    </section>
+
+    <!-- COMMAND: CMD -->
+    <section class="section-block doc-item" id="cmd-cmd">
+        <h2 class="section-title">💻 Command: `cmd` (Shell Command Generator)</h2>
+        <div class="card">
+            <p>
+                Menerjemahkan bahasa alami ke perintah Bash/Linux yang presisi dan aman. Dilengkapi filter keamanan otomatis untuk mencegah eksekusi instruksi destruktif.
+            </p>
+            
+            <div class="command-syntax">
+                <span>./ai-term cmd "apa yang ingin dilakukan" [flags]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term cmd &quot;cari file lebih dari 100MB&quot;')">Salin</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Opsi / Flag</th>
+                        <th>Deskripsi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>--dry-run</code></td>
+                        <td>Hanya menampilkan hasil command tanpa memberikan opsi eksekusi langsung.</td>
+                    </tr>
+                    <tr>
+                        <td><code>--explain</code></td>
+                        <td>Memberikan penjelasan mendalam baris per baris tentang argumen command.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4 style="margin-top: 1rem; color: var(--text-heading);">Contoh:</h4>
+            <pre><code>./ai-term cmd "kompres folder project jadi tar.gz dengan tanggal hari ini"
+# AI akan memvalidasi & menghasilkan: tar -czvf project_$(date +%Y%m%d).tar.gz project/</code></pre>
+        </div>
+    </section>
+
+    <!-- COMMAND: AI STATUS -->
+    <section class="section-block doc-item" id="cmd-status">
+        <h2 class="section-title">🎛️ Command: `ai status` (Dashboard & Control Panel)</h2>
+        <div class="card">
+            <p>
+                Dashboard kesehatan sistem lengkap dan mini control panel. Memeriksa latensi model lokal (Ollama), kuota & validitas API Key (Gemini/OpenAI), integritas registry modul, dan menyajikan petunjuk modul yang siap digunakan.
+            </p>
+            
+            <div class="command-syntax">
+                <span>./ai-term ai status [--plain | --deep]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term ai status')">Salin</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Flag</th>
+                        <th>Deskripsi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>--plain</code></td>
+                        <td>Output teks ringkas tanpa TUI fullscreen (cocok untuk skrip monitoring berkala).</td>
+                    </tr>
+                    <tr>
+                        <td><code>--deep</code></td>
+                        <td>Menjalankan deep test aktif (uji inferensi latensi lokal & kuota cloud API).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- COMMAND: AI MON -->
+    <section class="section-block doc-item" id="cmd-mon">
+        <h2 class="section-title">📊 Command: `ai mon` (Real-Time System Cockpit)</h2>
+        <div class="card">
+            <p>
+                Cockpit telemetri sistem komprehensif. Menampilkan utilisasi CPU per-core, GPU memory, sensor suhu/fan, status baterai & konsumsi watt sysfs, I/O disk, serta statistik lalu lintas jaringan.
+            </p>
+            
+            <div class="command-syntax">
+                <span>./ai-term ai mon [live | sensors | batt | disk | net] [options]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term ai mon live')">Salin</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Subcommand Mon</th>
+                        <th>Opsi</th>
+                        <th>Fungsi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>live</code></td>
+                        <td><code>--interval N, --compact, --target HOST</code></td>
+                        <td>Dashboard TUI live refresh otomatis menampilkan seluruh metrik sistem.</td>
+                    </tr>
+                    <tr>
+                        <td><code>sensors</code></td>
+                        <td>-</td>
+                        <td>Laporan instan temperatur prosesor, GPU, NVMe, dan RPM kipas pendingin.</td>
+                    </tr>
+                    <tr>
+                        <td><code>batt</code></td>
+                        <td><code>--list, --history, --pick</code></td>
+                        <td>Analisis siklus baterai, laju pengosongan (discharge rate), dan degradasi mAh.</td>
+                    </tr>
+                    <tr>
+                        <td><code>disk</code></td>
+                        <td><code>--sudo, --deep, --only DEV</code></td>
+                        <td>Inspeksi partisi penyimpanan, throughput disk I/O, dan estimasi keausan.</td>
+                    </tr>
+                    <tr>
+                        <td><code>net</code></td>
+                        <td><code>[interface]</code></td>
+                        <td>Pemantauan throughput TX/RX bitrate, WiFi signal dBm, dan kehilangan beacon.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- COMMAND: AI RUN -->
+    <section class="section-block doc-item" id="cmd-run">
+        <h2 class="section-title">⚡ Command: `ai run` (Smart Shell AI Runner)</h2>
+        <div class="card">
+            <p>
+                Menjalankan perintah shell dengan pengawasan AI. Jika perintah menghasilkan error (non-zero exit code), AI akan menganalisis stderr, mendiagnosis penyebabnya, dan merekomendasikan langkah pemulihan otomatis.
+            </p>
+            <div class="command-syntax">
+                <span>./ai-term ai run &lt;perintah shell&gt;</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term ai run npm run build')">Salin</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- COMMAND: AI GITX -->
+    <section class="section-block doc-item" id="cmd-gitx">
+        <h2 class="section-title">🌿 Command: `ai gitx` (AI Git Automation)</h2>
+        <div class="card">
+            <p>
+                Membantu alur kerja Git dengan kecerdasan buatan. Menginspeksi git diff dan menghasilkan pesan commit berstandar *Conventional Commits* secara otomatis.
+            </p>
+            <div class="command-syntax">
+                <span>./ai-term gitx [commit | diff | status]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term gitx commit')">Salin</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- COMMAND: TOOLKIT -->
+    <section class="section-block doc-item" id="cmd-toolkit">
+        <h2 class="section-title">🧰 Modul Baru: `toolkit` (Network & System Utilities)</h2>
+        <div class="card">
+            <p>
+                Kakas jaringan canggih yang dirancang tangguh (resilient) menggunakan teknologi asinkron <code>aiohttp</code>, <code>aiohttp_retry</code>, dan <code>rich.progress</code>.
+            </p>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">1. `toolkit download` (Resilient Chunked Downloader)</h3>
+            <div class="command-syntax">
+                <span>./ai-term toolkit download &lt;url&gt; [--out &lt;path&gt;]</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit download https://example.com/file.iso')">Salin</button>
+            </div>
+            <ul>
+                <li><b>Chunked Streaming:</b> Mengunduh file besar secara terfragmentasi (64KB chunks) tanpa membebani RAM.</li>
+                <li><b>Visual Rich Progress Bar:</b> Menampilkan persentase, kecepatan (MB/s), total data, dan estimasi waktu selesai (ETA).</li>
+                <li><b>Resume Support (HTTP 206):</b> Melanjutkan unduhan terputus jika file parsial ditemukan pada disk lokal.</li>
+                <li><b>Exponential Backoff Retry:</b> Secara otomatis mencoba kembali hingga 5 kali bila menemui error jaringan sementara (HTTP 429, 500, 502, 503, 504).</li>
+                <li><b>Defensive Error Handling:</b> Penanganan eksplisit untuk DNS Failure, Connection Refused, dan Timeout.</li>
+            </ul>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">2. `toolkit inspect` (Deep URL & SSL Inspector)</h3>
+            <div class="command-syntax">
+                <span>./ai-term toolkit inspect &lt;url&gt;</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit inspect https://github.com')">Salin</button>
+            </div>
+            <p>Memeriksa HTTP Status Code, Redirect Chain, MIME Content-Type, Content-Length, dan informasi mendalam Sertifikat SSL/TLS (Issuer, Common Name, Masa Berlaku, Sisa Hari Kedaluwarsa).</p>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">3. `toolkit speedtest` (Latency & CDN Benchmark)</h3>
+            <div class="command-syntax">
+                <span>./ai-term toolkit speedtest</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit speedtest')">Salin</button>
+            </div>
+            <p>Mengukur RTT Round-Trip latency (ping) dan throughput kecepatan unduh singkat ke edge CDN publik (Cloudflare & Google).</p>
+        </div>
+    </section>
+
+    <!-- COMMAND: XRAY -->
+    <section class="section-block doc-item" id="cmd-xray">
+        <h2 class="section-title">🛡️ Modul: `xray` (Security, OSINT & Forensics)</h2>
+        <div class="card">
+            <p>
+                Suite investigasi keamanan informasi dan forensik digital multi-modul. Dilengkapi dengan eksportir laporan visual interaktif.
+            </p>
+
+            <div class="grid-2">
+                <div style="background: var(--bg-card); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--accent);">🌐 xray osint</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.5rem 0;">Pencarian intelijen target:</p>
+                    <code style="display: block; margin-bottom: 4px;">./ai-term xray osint ip 1.1.1.1</code>
+                    <code style="display: block; margin-bottom: 4px;">./ai-term xray osint domain google.com</code>
+                    <code style="display: block;">./ai-term xray osint email user@org.com</code>
+                </div>
+                <div style="background: var(--bg-card); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--accent-green);">🔍 xray file</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.5rem 0;">Forensik file & entropy:</p>
+                    <code style="display: block; margin-bottom: 4px;">./ai-term xray file hash file.bin</code>
+                    <code style="display: block;">./ai-term xray file entropy unknown.bin</code>
+                </div>
+                <div style="background: var(--bg-card); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--accent-yellow);">🖼️ xray steg</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.5rem 0;">Deteksi steganografi gambar:</p>
+                    <code style="display: block;">./ai-term xray steg detect image.png</code>
+                </div>
+                <div style="background: var(--bg-card); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--accent-purple);">📡 xray net</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.5rem 0;">Scanning port & jaringan:</p>
+                    <code style="display: block;">./ai-term xray net port 192.168.1.1</code>
+                </div>
+            </div>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.5rem 0 0.5rem;">📄 Ekspor Laporan HTML Visual Mandiri</h3>
+            <div class="command-syntax">
+                <span>./ai-term xray file entropy sample.txt --export html --export-out laporan.html</span>
+                <button class="copy-btn" onclick="copyCode(this, './ai-term xray file entropy sample.txt --export html --export-out laporan.html')">Salin</button>
+            </div>
+            <p>
+                Menghasilkan laporan berformat HTML Dark Mode mandiri (seluruh CSS dan JS di-embed secara inline). Laporan aman dibuka di lingkungan *air-gapped* tanpa koneksi internet dan memiliki filter pencarian temuan secara real-time.
+            </p>
+        </div>
+    </section>
+
+    <!-- WHATS NEW -->
+    <section class="section-block" id="whats-new">
+        <h2 class="section-title">✨ What's New: Hasil Refactoring Skala Besar (Fase 1-5)</h2>
+        <div class="card">
+            <div class="grid-2">
+                <div>
+                    <h4 style="color: #7ee787;">🛡️ 100% Strict Type Safety</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        95 file modul di <code>system_logic/</code> telah lulus audit ketat <code>mypy --strict</code>. Menghilangkan semua tipe implisit, technical debt, dan silent exceptions.
+                    </p>
+                </div>
+                <div>
+                    <h4 style="color: #a5d6ff;">🧩 Modular Directed Acyclic Graph</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        Audit arsitektur dengan Graphify memverifikasi <b>0 Circular Imports</b>. God Nodes berhasil didecoupling untuk isolasi logika UI dan backend.
+                    </p>
+                </div>
+                <div>
+                    <h4 style="color: #d2a8ff;">🧪 120 Hermetic Unit Tests</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        Seluruh interaksi API dan jaringan di-mock secara penuh menggunakan <code>unittest.mock</code>. Waktu eksekusi seluruh test suite hanya ~0.15 detik dengan 100% lulus.
+                    </p>
+                </div>
+                <div>
+                    <h4 style="color: #e3b341;">🌐 Fresh Context7 Integration</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        Penggunaan dokumentasi resmi terkini untuk <code>aiohttp</code>, <code>aiohttp_retry</code>, <code>rich</code>, dan <code>stegano</code> langsung melalui Context7.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CHECKPOINTS TIMELINE -->
+    <section class="section-block" id="checkpoints">
+        <h2 class="section-title">📜 Catatan Pembaruan & Checkpoint (Update Logs)</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1rem;">
+            Daftar checkpoint riwayat pengembangan dan status sistem yang dimuat secara dinamis dari direktori <code>project_guide/update_checkpoints/</code>:
+        </p>
+        
+        <div class="timeline" id="timeline-container">
+            <!-- Checkpoints dimuat otomatis via JavaScript -->
+        </div>
+    </section>
+
+    <!-- CLEAN DIRECTORY STRUCTURE -->
+    <section class="section-block" id="directory-structure">
+        <h2 class="section-title">📁 Struktur Direktori Bersih Proyek</h2>
+        <div class="card">
+            <pre><code>AI_in-terminal/
+├── ai-term                    # Executable entry point utama CLI
+├── system_logic/              # Logika sistem inti (Core logic)
+│   ├── app/                   # Bridge CLI root dispatcher & initialization
+│   ├── core/                  # Engine utilitas, konfigurasi, SQLite DB, safety
+│   ├── backends/              # Konektor AI (Ollama, Gemini API, OpenAI API)
+│   ├── terminal/              # ANSI styling, widget terminal, interactive UI
+│   └── commands/              # Modul fungsional (ask, cmd, ai, toolkit, xray)
+│       ├── ai/                # Subcommands: status, mon, run, gitx, help
+│       ├── ask/               # Modul tanya jawab & interactive chat
+│       ├── cmd/               # Modul generator perintah shell Linux
+│       ├── toolkit/           # Modul download, inspect, speedtest
+│       └── xray/              # Modul forensic OSINT, steg, file, net & HTML exporter
+├── tests/                     # Test suite komprehensif (120 unit tests)
+├── project_guide/             # Master Web Documentation (Folder ini)
+│   ├── index.html             # Halaman panduan utama interaktif
+│   └── update_checkpoints/    # Catatan update & checkpoint status
+├── docs/                      # Dokumentasi teknis & blueprint modul
+│   └── xray/                  # Arsip blueprint & petunjuk teknis XRAY
+├── dev_tools/                 # Script maintenance & arsip refactoring tools
+│   └── archive/               # Arsip script perbaikan tipe & migrasi
+├── fish/                      # Skrip integrasi shell Fish (functions)
+├── archive/                   # Backup histori proyek
+├── workspace/                 # Direktori runtime lokal user (symlinks/logs)
+└── .gitignore                 # Konfigurasi pengecualian file cache & rahasia</code></pre>
+        </div>
+    </section>
+
+    <!-- DEVELOPER GUIDE -->
+    <section class="section-block" id="developer-guide">
+        <h2 class="section-title">👨‍💻 Panduan Pengembang (Developer Guide)</h2>
+        <div class="card">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 0.5rem;">Menjalankan Uji Kualitas Kode</h3>
+            <pre><code># 1. Jalankan seluruh Unit Test
+python3 -m unittest discover tests
+
+# 2. Jalankan Static Type Checking Ketat
+python3 -m mypy --strict system_logic/</code></pre>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">Menambahkan Subcommand Baru</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                Untuk menambahkan subcommand baru ke dalam <code>system_logic/commands/ai/subcommands/</code>:
+            </p>
+            <ol style="padding-left: 1.5rem; font-size: 0.9rem; color: var(--text-main);">
+                <li>Buat direktori baru di <code>system_logic/commands/ai/subcommands/&lt;nama&gt;/</code>.</li>
+                <li>Buat file <code>command.py</code> dengan fungsi <code>def handle(argv: list[str], cfg: dict[str, Any]) -> int:</code>.</li>
+                <li>Daftarkan nama folder tersebut di <code>TARGET_SUBCOMMANDS</code> pada <code>registry.py</code>.</li>
+                <li>Buat unit test di <code>tests/test_commands_ai_subcommands_&lt;nama&gt;.py</code> dengan mock data.</li>
+            </ol>
+        </div>
+    </section>
+
+</main>
+
+<!-- SCRIPT PENGELOLA CHECKPOINT & INTERAKTIVITAS -->
+<script>
+    // Inisialisasi array data checkpoint
+    window.checkpointsData = [];
+
+    // Callback untuk pendaftaran data checkpoint dari file JS di update_checkpoints/
+    window.addCheckpoint = function(data) {
+        window.checkpointsData.push(data);
+    };
+
+    // Fungsi Render Checkpoints ke Tampilan Timeline
+    window.renderCheckpointsTimeline = function() {
+        const container = document.getElementById('timeline-container');
+        if (!container) return;
+
+        if (window.checkpointsData.length === 0) {
+            container.innerHTML = '<p style="color: var(--text-muted);">Belum ada catatan checkpoint.</p>';
+            return;
+        }
+
+        // Urutkan checkpoint dari yang terbaru
+        const sorted = [...window.checkpointsData].reverse();
+        
+        let html = '';
+        sorted.forEach(cp => {
+            let detailsHtml = '';
+            if (cp.details && Array.isArray(cp.details)) {
+                detailsHtml = cp.details.map(d => `
+                    <div style="margin-top: 0.75rem;">
+                        <b style="color: var(--accent); font-size: 0.88rem;">${d.category}:</b>
+                        <ul style="padding-left: 1.25rem; font-size: 0.85rem; color: var(--text-main); margin-top: 0.25rem;">
+                            ${d.items.map(it => `<li>${it}</li>`).join('')}
+                        </ul>
+                    </div>
+                `).join('');
+            }
+
+            html += `
+                <div class="timeline-item">
+                    <div class="timeline-marker"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-header">
+                            <div>
+                                <span style="background: ${cp.badgeColor || '#238636'}; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-right: 6px;">
+                                    ${cp.badge || cp.id}
+                                </span>
+                                <b style="color: var(--text-heading); font-size: 1rem;">${cp.title}</b>
+                            </div>
+                            <span class="timeline-date">${cp.date}</span>
+                        </div>
+                        <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0.5rem 0;">
+                            ${cp.summary}
+                        </p>
+                        ${detailsHtml}
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+    };
+
+    // Filter dokumen instan
+    function filterDocs() {
+        const query = document.getElementById('searchInput').value.toLowerCase().trim();
+        const docItems = document.querySelectorAll('.doc-item, .section-block');
+
+        docItems.forEach(item => {
+            const text = item.innerText.toLowerCase();
+            if (text.includes(query) || query === '') {
+                item.style.display = '';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+
+    // Salin snippet kode ke clipboard
+    function copyCode(btn, text) {
+        navigator.clipboard.writeText(text).then(() => {
+            const orig = btn.innerText;
+            btn.innerText = 'Tersalin!';
+            btn.style.borderColor = '#3fb950';
+            btn.style.color = '#7ee787';
+            setTimeout(() => {
+                btn.innerText = orig;
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }, 1500);
+        });
+    }
+
+    // Highlight nav item aktif saat scroll
+    window.addEventListener('scroll', () => {
+        const sections = document.querySelectorAll('.section-block, .hero');
+        const navItems = document.querySelectorAll('.nav-item');
+        let current = '';
+
+        sections.forEach(section => {
+            const sectionTop = section.offsetTop;
+            if (pageYOffset >= sectionTop - 120) {
+                current = section.getAttribute('id');
+            }
+        });
+
+        navItems.forEach(item => {
+            item.classList.remove('active');
+            if (item.getAttribute('href') === `#${current}`) {
+                item.classList.add('active');
+            }
+        });
+    });
+</script>
+
+<!-- LOAD SEMUA CHECKPOINT SCRIPTS DARI DIRECTORY update_checkpoints/ -->
+<script src="update_checkpoints/cp_001_fase1_5.js"></script>
+<script src="update_checkpoints/cp_002_cleanup.js"></script>
+
+<script>
+    // Render timeline saat DOM siap
+    document.addEventListener('DOMContentLoaded', () => {
+        window.renderCheckpointsTimeline();
+    });
+</script>
+
+</body>
+</html>

@@ -118,7 +118,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 # DEEP MERGE HELPER
 # ==========================================================
 
-def _deep_merge(base: dict, override: dict) -> dict:
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """
     Merge dua dict secara rekursif (deep merge).
 
@@ -193,7 +193,7 @@ def load_config() -> dict[str, Any]:
 # UTILITY
 # ==========================================================
 
-def get_nested(data: dict, keys: list, default: Any = None) -> Any:
+def get_nested(data: dict[str, Any], keys: list[Any], default: Any = None) -> Any:
     """
     Ambil value dari nested dict secara aman.
 

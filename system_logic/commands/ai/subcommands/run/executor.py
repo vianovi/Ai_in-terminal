@@ -16,7 +16,7 @@ from . import safety, storage
 # ==========================================================
 try:
     # Mencoba import dari common utilitas sistem
-    from system_logic.core import run_shell_command
+    from system_logic.core import run_shell_command  # type: ignore[attr-defined]
 except ImportError:
     try:
         # Mencoba fallback ke system_logic path
@@ -24,7 +24,7 @@ except ImportError:
     except ImportError:
         # FINAL FALLBACK: Jika tidak ada di sistem, definisikan secara lokal
         # agar runner tetap bisa bekerja (Zero-Error Integrity).
-        def run_shell_command(cmd: str, *, cfg=None, check: bool=False, env=None):
+        def run_shell_command(cmd: str, *, cfg: Any = None, check: bool = False, env: Any = None) -> Any:
             """Fallback execution logic jika core utilitas tidak ditemukan."""
             return subprocess.run(
                 cmd,
@@ -50,7 +50,7 @@ def _confirm(msg: str) -> bool:
         return False
 
 
-def _process_prompts(profile: dict, vars_: dict) -> None:
+def _process_prompts(profile: dict[str, Any], vars_: dict[str, Any]) -> None:
     """
     UPGRADE: Mendeteksi input dinamis dari user sebelum eksekusi.
     Mengisi variabel placeholder {{var}} secara interaktif.
@@ -78,7 +78,7 @@ def _process_prompts(profile: dict, vars_: dict) -> None:
 # 3. CORE RUNNER LOGIC
 # ==========================================================
 
-def run_profile(profile: dict, is_dry: bool = False) -> int:
+def run_profile(profile: dict[str, Any], is_dry: bool = False) -> int:
     """
     Main loop untuk menjalankan profile.
     """

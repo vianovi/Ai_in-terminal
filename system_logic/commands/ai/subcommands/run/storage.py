@@ -6,7 +6,7 @@ Handles JSON profile loading, history logging, and template creation.
 import json
 import datetime
 from pathlib import Path
-from typing import Tuple, List, Optional
+from typing import Any, Tuple, List, Optional
 from system_logic.terminal import ansi
 from .const import PROFILE_FILE, HISTORY_FILE
 
@@ -16,7 +16,7 @@ from .const import PROFILE_FILE, HISTORY_FILE
 
 HAS_JSON5 = False
 try:
-    import json5  # type: ignore
+    import json5
     HAS_JSON5 = True
 except ImportError:
     pass
@@ -26,7 +26,7 @@ except ImportError:
 # TEMPLATE PAYLOAD
 # ==========================================================
 
-def _template_payload() -> dict:
+def _template_payload() -> dict[str, Any]:
     """Default template dengan contoh profile."""
     return {
         "version": 1,
@@ -93,7 +93,7 @@ def _create_template_if_missing() -> None:
         ansi.print_info(f"Location: {PROFILE_FILE}")
 
 
-def load_profiles() -> Tuple[dict, str]:
+def load_profiles() -> Tuple[dict[str, Any], str]:
     """
     Load profiles from PROFILE_FILE.
 
@@ -223,7 +223,7 @@ def log_history(
         print(f"Warning: Failed to log history: {e}", file=sys.stderr)
 
 
-def read_history(limit: int = 10) -> List[dict]:
+def read_history(limit: int = 10) -> list[dict[str, Any]]:
     """
     Read execution history.
 

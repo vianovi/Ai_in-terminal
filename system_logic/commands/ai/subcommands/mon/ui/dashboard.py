@@ -24,10 +24,7 @@ import subprocess
 from collections import deque
 from typing import Optional, List, Tuple, Dict, Any
 
-try:
-    import psutil
-except ImportError:
-    psutil = None
+import psutil
 
 from system_logic.terminal import ansi
 from system_logic.core.paths import MON_HISTORY_DB, MON_HISTORY_LOCK
@@ -214,7 +211,7 @@ class PingSampler:
         self.target   = target
         self.interval = float(clamp(interval, 1.0, 30.0))
         self.last_ms: Optional[float] = None
-        self.window:  deque = deque(maxlen=20)
+        self.window: deque[float] = deque(maxlen=20)
         self._stop    = threading.Event()
         self._thr     = threading.Thread(target=self._run, daemon=True)
 

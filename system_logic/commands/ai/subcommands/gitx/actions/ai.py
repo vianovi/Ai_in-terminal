@@ -17,7 +17,7 @@ import json
 import re
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from system_logic.terminal import ansi
 from system_logic.core.utils import normalize_model_id
@@ -30,10 +30,10 @@ from ..ui.render import wrap, print_section, confirm, render_ai_plan, execute_gi
 # Config helpers
 # ==========================================================
 
-def _api_provider(cfg: dict) -> str:
+def _api_provider(cfg: dict[str, Any]) -> str:
     return str((cfg.get("api") or {}).get("provider") or "gemini").strip().lower()
 
-def _active_model_raw(cfg: dict) -> str:
+def _active_model_raw(cfg: dict[str, Any]) -> str:
     return str((cfg.get("api") or {}).get("active_model") or "").strip()
 
 
@@ -41,7 +41,7 @@ def _active_model_raw(cfg: dict) -> str:
 # API helpers
 # ==========================================================
 
-def _api_ready(cfg: dict) -> tuple[bool, str]:
+def _api_ready(cfg: dict[str, Any]) -> tuple[bool, str]:
     """
     Cek apakah API provider siap digunakan.
     Returns: (ok, note_message)
@@ -49,7 +49,7 @@ def _api_ready(cfg: dict) -> tuple[bool, str]:
     prov = _api_provider(cfg)
     if prov == "gemini":
         try:
-            from system_logic.backends.api_gemini import validate_api_config  # type: ignore
+            from system_logic.backends.api_gemini import validate_api_config
             ok, note, _detail = validate_api_config(cfg)
             return bool(ok), (note or "OK")
         except Exception as e:
@@ -58,7 +58,7 @@ def _api_ready(cfg: dict) -> tuple[bool, str]:
 
 
 def _api_generate(
-    cfg: dict,
+    cfg: dict[str, Any],
     system: str,
     user: str,
     timeout: int = 30,
@@ -71,7 +71,7 @@ def _api_generate(
     prov = _api_provider(cfg)
     if prov == "gemini":
         try:
-            from system_logic.backends.api_gemini import generate as gemini_generate  # type: ignore
+            from system_logic.backends.api_gemini import generate as gemini_generate
             msgs = [
                 {"role": "system", "content": system},
                 {"role": "user",   "content": user},
@@ -88,7 +88,7 @@ def _api_generate(
     return False, f"Provider '{prov}' belum didukung.", ""
 
 
-def _extract_json_object(text: str) -> Optional[dict]:
+def _extract_json_object(text: str) -> Optional[dict[str, Any]]:
     """
     Ambil JSON object dari output AI.
     Toleran terhadap code fence markdown.
@@ -160,7 +160,7 @@ def _chat_snapshot(root: Path) -> str:
 # action_ai_summary
 # ==========================================================
 
-def action_ai_summary(root: Path, cfg: dict) -> int:
+def action_ai_summary(root: Path, cfg: dict[str, Any]) -> int:
     """
     Generate PR description / changelog summary menggunakan AI.
     Scope: commits dari merge-base ke HEAD (vs upstream).
@@ -301,7 +301,7 @@ def _parse_commit_choices(text: str) -> list[str]:
 
 def action_ai_commit_msg(
     root: Path,
-    cfg: dict,
+    cfg: dict[str, Any],
     apply: bool,
     amend: bool,
 ) -> int:
@@ -447,7 +447,7 @@ def _ai_chat_system() -> str:
     )
 
 
-def action_ai_chat(root: Path, cfg: dict, initial: str) -> int:
+def action_ai_chat(root: Path, cfg: dict[str, Any], initial: str) -> int:
     """
     Chat mode interaktif dengan AI Git assistant.
     AI mengusulkan command git, user memutuskan eksekusi atau tidak.
@@ -458,7 +458,7 @@ def action_ai_chat(root: Path, cfg: dict, initial: str) -> int:
     ok, note = _api_ready(cfg)
     if not ok:
         print(wrap(f"{ansi.tag('INFO', ansi.c_cyan())} API belum siap untuk Chat GitX: {note}"))
-        print(wrap("Saran: set env var key (GEMINI_API_KEY) lalu coba lagi."))
+        print(wrap("Saran: set[Any] env var key (GEMINI_API_KEY) lalu coba lagi."))
         return 2
 
     print(wrap(

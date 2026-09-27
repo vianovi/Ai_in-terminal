@@ -19,10 +19,7 @@ from typing import Dict, Any, List, Optional
 
 from ..utils import run_cmd, read_text, read_int, read_float
 
-try:
-    import psutil  # type: ignore
-except ImportError:
-    psutil = None
+import psutil
 
 
 # ==========================================================
@@ -348,10 +345,10 @@ def collect_thermal_stats() -> Dict[str, Any]:
 
         try:
             fan_dict = psutil.sensors_fans()
-            for name, entries in fan_dict.items():
-                for entry in entries:
-                    label = entry.label or name
-                    fans[label] = entry.current
+            for name, f_entries in fan_dict.items():
+                for f_entry in f_entries:
+                    label = f_entry.label or name
+                    fans[label] = f_entry.current
         except (AttributeError, OSError):
             pass
 

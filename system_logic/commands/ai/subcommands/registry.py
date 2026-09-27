@@ -22,7 +22,7 @@ TARGET_SUBCOMMANDS = [
 
 COMMANDS: dict[str, Any] = {}
 
-def _register_safely():
+def _register_safely() -> Any:
     """
     Melakukan import otomatis. Jika folder/file tidak ditemukan,
     subcommand tersebut diabaikan (silent skip) agar main app tetap jalan.
@@ -45,6 +45,7 @@ def _register_safely():
                 pass
 
         except ImportError:
+            pass
             # Ini wajar jika folder belum dibuat atau dependencies kurang.
             # Kita telan error-nya agar CLI tetap hidup.
             continue
@@ -72,7 +73,7 @@ def get_module(name: str) -> Any:
     return COMMANDS.get(name)
 
 
-def dispatch(name: str, argv: list[str], cfg: dict) -> int:
+def dispatch(name: str, argv: list[str], cfg: dict[str, Any]) -> int:
     """
     Menjalankan handle() milik subcommand yang diminta.
     """

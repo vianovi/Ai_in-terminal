@@ -1,19 +1,25 @@
 from __future__ import annotations
 
+import asyncio
 import mimetypes
 import os
-import sys
 import time
 import urllib.parse
-import urllib.request
-import urllib.error
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from system_logic.terminal.ansi import print_brief_error, print_info, print_success, print_warn
+import aiohttp
+from aiohttp_retry import RetryClient, ExponentialRetry
+from rich.progress import (
+    Progress,
+    BarColumn,
+    DownloadColumn,
+    TransferSpeedColumn,
+    TimeRemainingColumn,
+    TextColumn,
+)
 
-# Known MIME to extension fallback table
-MIME_EXTENSION_MAP = {
+MIME_EXTENSION_MAP: dict[str, str] = {
     "text/html": ".html",
     "text/plain": ".txt",
     "text/css": ".css",
@@ -45,33 +51,10 @@ def _format_size(size_bytes: float | int | None) -> str:
     return f"{size:.2f} PB"
 
 
-def _format_speed(bytes_per_sec: float) -> str:
-    if bytes_per_sec < 0:
-        return "0 B/s"
-    return f"{_format_size(bytes_per_sec)}/s"
-
-
-def _format_time(seconds: float) -> str:
-    if seconds < 0 or seconds > 86400 * 365:
-        return "--:--"
-    m, s = divmod(int(seconds), 60)
-    h, m = divmod(m, 60)
-    if h > 0:
-        return f"{h:02d}:{m:02d}:{s:02d}"
-    return f"{m:02d}:{s:02d}"
-
-
-def detect_filename_and_ext(url: str, headers: dict[str, str] | Any) -> str:
+def detect_filename_and_ext(url: str, headers: dict[str, str]) -> str:
     filename = ""
-    # 1. Parse Content-Disposition
-    cd = ""
-    if hasattr(headers, "get"):
-        cd = headers.get("Content-Disposition", "") or headers.get("content-disposition", "")
-    elif isinstance(headers, dict):
-        cd = headers.get("Content-Disposition", "") or headers.get("content-disposition", "")
-
+    cd = headers.get("Content-Disposition", "") or headers.get("content-disposition", "")
     if cd:
-        # Search filename*=utf-8''... or filename="..."
         for part in cd.split(";"):
             part = part.strip()
             if part.lower().startswith("filename*="):
@@ -84,7 +67,6 @@ def detect_filename_and_ext(url: str, headers: dict[str, str] | Any) -> str:
                 filename = part[9:].strip().strip("\"'")
                 break
 
-    # 2. Fallback to URL path
     if not filename:
         parsed = urllib.parse.urlparse(url)
         path_name = os.path.basename(parsed.path)
@@ -94,15 +76,9 @@ def detect_filename_and_ext(url: str, headers: dict[str, str] | Any) -> str:
     if not filename:
         filename = "downloaded_file"
 
-    # Check extension
     stem, ext = os.path.splitext(filename)
     if not ext:
-        content_type = ""
-        if hasattr(headers, "get"):
-            content_type = headers.get("Content-Type", "") or headers.get("content-type", "")
-        elif isinstance(headers, dict):
-            content_type = headers.get("Content-Type", "") or headers.get("content-type", "")
-
+        content_type = headers.get("Content-Type", "") or headers.get("content-type", "")
         ct_clean = content_type.split(";")[0].strip().lower()
         guessed_ext = MIME_EXTENSION_MAP.get(ct_clean) or mimetypes.guess_extension(ct_clean)
         if guessed_ext:
@@ -113,43 +89,7 @@ def detect_filename_and_ext(url: str, headers: dict[str, str] | Any) -> str:
     return filename
 
 
-def render_progress_bar(
-    downloaded: int,
-    total: int | None,
-    speed: float,
-    elapsed: float,
-    is_resumed: bool = False,
-    bar_width: int = 30,
-) -> None:
-    res_str = "[RESUMED] " if is_resumed else ""
-    dl_fmt = _format_size(downloaded)
-    spd_fmt = _format_speed(speed)
-
-    if total and total > 0:
-        pct = min(100.0, (downloaded / total) * 100.0)
-        filled = int(bar_width * pct / 100.0)
-        bar = "=" * filled + ">" if filled < bar_width else "=" * filled
-        bar = bar.ljust(bar_width)
-
-        remaining_bytes = total - downloaded
-        eta_sec = remaining_bytes / speed if speed > 0 else 0
-        eta_fmt = _format_time(eta_sec)
-        tot_fmt = _format_size(total)
-
-        line = f"\r{res_str}[{bar}] {pct:5.1f}% | {dl_fmt}/{tot_fmt} | {spd_fmt} | ETA: {eta_fmt} "
-    else:
-        line = f"\r{res_str}[Downloading...] {dl_fmt} | {spd_fmt} | Waktu: {_format_time(elapsed)} "
-
-    sys.stdout.write(line)
-    sys.stdout.flush()
-
-
-def download_file(
-    url: str,
-    out_path: str | None = None,
-    timeout: float = 30.0,
-    progress_callback: Callable[..., None] | None = render_progress_bar,
-) -> dict[str, Any]:
+async def async_download_file(url: str, out_path: str | None = None, timeout_sec: float = 30.0) -> dict[str, Any]:
     url = url.strip()
     if not (url.startswith("http://") or url.startswith("https://")):
         return {
@@ -157,24 +97,146 @@ def download_file(
             "message": "URL tidak valid. Pengunduhan hanya mendukung protokol HTTP dan HTTPS.",
         }
 
-    # Initial HEAD/GET to inspect headers & check range support
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "ai-term-toolkit/1.0", "Accept-Encoding": "identity"},
+    retry_options = ExponentialRetry(
+        attempts=5,
+        start_timeout=1.0,
+        max_timeout=10.0,
+        factor=2.0,
+        statuses={429, 500, 502, 503, 504},
+        retry_all_server_errors=True,
     )
 
+    client_timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=timeout_sec)
+
     try:
-        # Open connection
-        resp = urllib.request.urlopen(req, timeout=timeout)
-    except urllib.error.HTTPError as ex:
+        async with aiohttp.ClientSession(timeout=client_timeout) as session:
+            retry_client = RetryClient(client_session=session, retry_options=retry_options)
+            async with retry_client as client:
+                try:
+                    async with client.head(url, allow_redirects=True) as resp_head:
+                        final_url = str(resp_head.url)
+                        headers = dict(resp_head.headers)
+                        content_length_hdr = headers.get("Content-Length")
+                        total_size = int(content_length_hdr) if content_length_hdr and content_length_hdr.isdigit() else None
+                        accept_ranges = headers.get("Accept-Ranges", "").lower() == "bytes"
+                        default_name = detect_filename_and_ext(final_url, headers)
+                except (aiohttp.ClientError, asyncio.TimeoutError):
+                    final_url = url
+                    total_size = None
+                    accept_ranges = False
+                    default_name = "downloaded_file"
+
+                if out_path:
+                    target_p = Path(out_path).expanduser()
+                    if target_p.is_dir() or out_path.endswith("/") or out_path.endswith("\\"):
+                        target_path = target_p / default_name
+                    else:
+                        target_path = target_p
+                else:
+                    target_path = Path.cwd() / default_name
+
+                target_path.parent.mkdir(parents=True, exist_ok=True)
+
+                existing_size = 0
+                resume_possible = False
+                if target_path.exists() and target_path.is_file():
+                    existing_size = target_path.stat().st_size
+                    if total_size and existing_size == total_size:
+                        return {
+                            "status": "ok",
+                            "message": f"File '{target_path.name}' sudah terunduh secara lengkap.",
+                            "file_path": str(target_path.resolve()),
+                            "size_bytes": total_size,
+                            "resumed": True,
+                        }
+                    if existing_size > 0 and accept_ranges:
+                        resume_possible = True
+
+                req_headers = {"User-Agent": "ai-term-toolkit/1.0", "Accept-Encoding": "identity"}
+                mode = "wb"
+                initial_downloaded = 0
+
+                if resume_possible and existing_size > 0:
+                    req_headers["Range"] = f"bytes={existing_size}-"
+                    mode = "ab"
+                    initial_downloaded = existing_size
+
+                is_resumed = False
+
+                async with client.get(url, headers=req_headers) as resp:
+                    resp.raise_for_status()
+                    
+                    if resp.status == 206:
+                        is_resumed = True
+                    else:
+                        mode = "wb"
+                        initial_downloaded = 0
+                        is_resumed = False
+
+                    actual_final_url = str(resp.url)
+                    headers_actual = dict(resp.headers)
+                    if not default_name or default_name == "downloaded_file":
+                        default_name = detect_filename_and_ext(actual_final_url, headers_actual)
+                        if out_path:
+                            target_p = Path(out_path).expanduser()
+                            if target_p.is_dir() or out_path.endswith("/") or out_path.endswith("\\"):
+                                target_path = target_p / default_name
+                        else:
+                            target_path = Path.cwd() / default_name
+                            
+                    if total_size is None:
+                        cl = headers_actual.get("Content-Length")
+                        if cl and cl.isdigit():
+                            total_size = int(cl) + initial_downloaded
+
+                    progress = Progress(
+                        TextColumn("[progress.description]{task.description}"),
+                        BarColumn(),
+                        "[progress.percentage]{task.percentage:>3.0f}%",
+                        DownloadColumn(),
+                        TransferSpeedColumn(),
+                        TimeRemainingColumn(),
+                    )
+
+                    start_time = time.time()
+                    downloaded = initial_downloaded
+
+                    desc = f"[RESUMED] {target_path.name}" if is_resumed else target_path.name
+                    with progress:
+                        task_id = progress.add_task(desc, total=total_size, completed=downloaded)
+                        with open(target_path, mode) as f:
+                            async for chunk in resp.content.iter_chunked(64 * 1024):
+                                f.write(chunk)
+                                downloaded += len(chunk)
+                                progress.update(task_id, completed=downloaded)
+
+                    return {
+                        "status": "ok",
+                        "message": f"Berhasil mengunduh ke '{target_path}'",
+                        "file_path": str(target_path.resolve()),
+                        "size_bytes": downloaded,
+                        "resumed": is_resumed,
+                        "elapsed_seconds": round(time.time() - start_time, 2),
+                    }
+    except aiohttp.ClientConnectorError as ex:
         return {
             "status": "error",
-            "message": f"Gagal mengunduh (HTTP Error {ex.code}: {ex.reason}).",
+            "message": f"Gagal terhubung ke host (DNS/Koneksi ditolak): {ex.os_error or ex}",
         }
-    except urllib.error.URLError as ex:
+    except asyncio.TimeoutError:
         return {
             "status": "error",
-            "message": f"Gagal terhubung ke host: {ex.reason}.",
+            "message": "Koneksi terputus: Timeout saat mengunduh data.",
+        }
+    except aiohttp.ClientResponseError as ex:
+        return {
+            "status": "error",
+            "message": f"Gagal mengunduh (HTTP Error {ex.status}: {ex.message}).",
+        }
+    except aiohttp.ClientError as ex:
+        return {
+            "status": "error",
+            "message": f"Terjadi kesalahan koneksi HTTP: {ex}.",
         }
     except Exception as ex:
         return {
@@ -182,154 +244,11 @@ def download_file(
             "message": f"Terjadi kesalahan koneksi: {ex}.",
         }
 
-    final_url = resp.geturl()
-    headers = resp.headers
-    content_length_hdr = headers.get("Content-Length")
-    total_size = int(content_length_hdr) if content_length_hdr and content_length_hdr.isdigit() else None
-    accept_ranges = headers.get("Accept-Ranges", "").lower() == "bytes"
 
-    default_name = detect_filename_and_ext(final_url, headers)
-
-    if out_path:
-        target_p = Path(out_path).expanduser()
-        if target_p.is_dir() or out_path.endswith("/") or out_path.endswith("\\"):
-            target_path = target_p / default_name
-        else:
-            target_path = target_p
-    else:
-        target_path = Path.cwd() / default_name
-
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing_size = 0
-    resume_possible = False
-    if target_path.exists() and target_path.is_file():
-        existing_size = target_path.stat().st_size
-        if total_size and existing_size == total_size:
-            resp.close()
-            return {
-                "status": "ok",
-                "message": f"File '{target_path.name}' sudah terunduh secara lengkap.",
-                "file_path": str(target_path.resolve()),
-                "size_bytes": total_size,
-                "resumed": True,
-            }
-        if existing_size > 0 and accept_ranges:
-            resume_possible = True
-
-    resp.close()
-
-    # Setup request for actual download
-    headers_req = {"User-Agent": "ai-term-toolkit/1.0", "Accept-Encoding": "identity"}
-    mode = "wb"
-    initial_downloaded = 0
-
-    if resume_possible and existing_size > 0:
-        headers_req["Range"] = f"bytes={existing_size}-"
-        mode = "ab"
-        initial_downloaded = existing_size
-
-    req2 = urllib.request.Request(url, headers=headers_req)
-    is_resumed = False
-
-    try:
-        resp2 = urllib.request.urlopen(req2, timeout=timeout)
-        if resp2.status == 206:
-            is_resumed = True
-        elif is_resumed or mode == "ab":
-            # If server ignored Range request and returned 200, fallback to overwrite
-            mode = "wb"
-            initial_downloaded = 0
-            is_resumed = False
-
-        if total_size is None:
-            cl = resp2.headers.get("Content-Length")
-            if cl and cl.isdigit():
-                total_size = int(cl) + initial_downloaded
-    except urllib.error.HTTPError as ex:
-        if ex.code == 416: # Range Not Satisfiable
-            mode = "wb"
-            initial_downloaded = 0
-            is_resumed = False
-            req2 = urllib.request.Request(url, headers={"User-Agent": "ai-term-toolkit/1.0"})
-            resp2 = urllib.request.urlopen(req2, timeout=timeout)
-        else:
-            return {
-                "status": "error",
-                "message": f"Gagal membuka alur unduh (HTTP Error {ex.code}: {ex.reason}).",
-            }
-    except Exception as ex:
-        return {
-            "status": "error",
-            "message": f"Terjadi kesalahan saat memulai unduhan: {ex}.",
-        }
-
-    start_time = time.time()
-    last_time = start_time
-    downloaded = initial_downloaded
-    chunk_size = 64 * 1024
-    recent_samples: list[tuple[float, int]] = [(start_time, downloaded)]
-
-    try:
-        with open(target_path, mode) as f:
-            while True:
-                chunk = resp2.read(chunk_size)
-                if not chunk:
-                    break
-                f.write(chunk)
-                downloaded += len(chunk)
-                now = time.time()
-
-                recent_samples.append((now, downloaded))
-                while recent_samples and (now - recent_samples[0][0]) > 2.0:
-                    recent_samples.pop(0)
-
-                if len(recent_samples) > 1:
-                    time_diff = recent_samples[-1][0] - recent_samples[0][0]
-                    bytes_diff = recent_samples[-1][1] - recent_samples[0][1]
-                    current_speed = bytes_diff / time_diff if time_diff > 0 else 0.0
-                else:
-                    current_speed = 0.0
-
-                elapsed = now - start_time
-                if progress_callback and (now - last_time >= 0.1 or (total_size and downloaded >= total_size)):
-                    progress_callback(downloaded, total_size, current_speed, elapsed, is_resumed)
-                    last_time = now
-    except KeyboardInterrupt:
-        if progress_callback:
-            sys.stdout.write("\n")
-            sys.stdout.flush()
-        return {
-            "status": "cancelled",
-            "message": "Pengunduhan dibatalkan oleh pengguna.",
-            "file_path": str(target_path.resolve()),
-            "downloaded_bytes": downloaded,
-        }
-    except Exception as ex:
-        if progress_callback:
-            sys.stdout.write("\n")
-            sys.stdout.flush()
-        return {
-            "status": "error",
-            "message": f"Koneksi terputus saat mengunduh data: {ex}",
-            "file_path": str(target_path.resolve()),
-            "downloaded_bytes": downloaded,
-        }
-    finally:
-        resp2.close()
-
-    if progress_callback:
-        total_elapsed = time.time() - start_time
-        avg_speed = (downloaded - initial_downloaded) / total_elapsed if total_elapsed > 0 else 0.0
-        progress_callback(downloaded, total_size or downloaded, avg_speed, total_elapsed, is_resumed)
-        sys.stdout.write("\n")
-        sys.stdout.flush()
-
-    return {
-        "status": "ok",
-        "message": f"Berhasil mengunduh ke '{target_path}'",
-        "file_path": str(target_path.resolve()),
-        "size_bytes": downloaded,
-        "resumed": is_resumed,
-        "elapsed_seconds": round(time.time() - start_time, 2),
-    }
+def download_file(
+    url: str,
+    out_path: str | None = None,
+    timeout: float = 30.0,
+    progress_callback: Any = None,
+) -> dict[str, Any]:
+    return asyncio.run(async_download_file(url, out_path, timeout))

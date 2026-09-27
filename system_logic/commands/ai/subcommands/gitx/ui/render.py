@@ -9,7 +9,7 @@ Tidak ada business logic di sini — murni presentasi.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from system_logic.terminal import ansi
 from system_logic.core.utils import normalize_model_id
@@ -21,13 +21,13 @@ from ..core.git import run_git, RepoSnapshot
 # Config helpers (baca langsung dari cfg dict)
 # ==========================================================
 
-def _backend_mode(cfg: dict) -> str:
+def _backend_mode(cfg: dict[str, Any]) -> str:
     return str(cfg.get("backend_mode") or "auto").strip().lower()
 
-def _api_provider(cfg: dict) -> str:
+def _api_provider(cfg: dict[str, Any]) -> str:
     return str((cfg.get("api") or {}).get("provider") or "gemini").strip().lower()
 
-def _active_model(cfg: dict) -> str:
+def _active_model(cfg: dict[str, Any]) -> str:
     return str((cfg.get("api") or {}).get("active_model") or "").strip()
 
 
@@ -69,7 +69,7 @@ def confirm(prompt: str) -> bool:
 # Header
 # ==========================================================
 
-def print_header(cfg: dict) -> None:
+def print_header(cfg: dict[str, Any]) -> None:
     """Print header GitX dengan info mode/provider/model."""
     mode  = _backend_mode(cfg).upper()
     prov  = _api_provider(cfg).upper()
@@ -140,7 +140,7 @@ def print_status(snap: RepoSnapshot, as_json: bool = False) -> None:
 # AI plan renderer
 # ==========================================================
 
-def render_ai_plan(plan: dict) -> list[str]:
+def render_ai_plan(plan: dict[str, Any]) -> list[str]:
     """
     Render rencana AI (dict hasil parse JSON) ke terminal.
     Returns list command git valid yang bisa dieksekusi.

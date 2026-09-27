@@ -21,10 +21,7 @@ from typing import Dict, Any, Optional, List
 
 from ..utils import run_cmd
 
-try:
-    import psutil  # type: ignore
-except ImportError:
-    psutil = None
+import psutil
 
 
 # ==========================================================
@@ -182,7 +179,7 @@ class PingMonitor:
     def __init__(self, target: str = "8.8.8.8", window: int = 60):
         self.target   = target
         self.window   = window
-        self.history:  deque = deque(maxlen=window)
+        self.history: deque[float | None] = deque(maxlen=window)
         self.running   = False
         self.thread:   Optional[threading.Thread] = None
         self.last_ping: Optional[float] = None

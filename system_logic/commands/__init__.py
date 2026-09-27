@@ -5,7 +5,7 @@ system_logic.commands
 Commands package initialization.
 """
 
-from typing import List
+from typing import Any, List
 
 __all__: List[str] = [
     "ask",

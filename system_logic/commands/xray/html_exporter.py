@@ -398,6 +398,37 @@ def generate_html_report(result: dict[str, Any]) -> str:
             overflow: auto;
         }}
 
+        .search-input {{
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.4rem 0.8rem;
+            border-radius: 4px;
+            font-family: var(--font-sans);
+            font-size: 0.85rem;
+            outline: none;
+            width: 250px;
+        }}
+
+        .search-input:focus {{
+            border-color: var(--accent-cyan);
+            background: rgba(255, 255, 255, 0.1);
+        }}
+
+        .inner-btn {{
+            margin-top: 0.5rem;
+            padding: 0.3rem 0.75rem;
+            font-size: 0.8rem;
+            background: rgba(6, 182, 212, 0.05);
+            border-color: rgba(6, 182, 212, 0.2);
+            color: var(--accent-cyan);
+        }}
+
+        .inner-btn:hover {{
+            background: rgba(6, 182, 212, 0.1);
+            color: #fff;
+        }}
+
         footer {{
             text-align: center;
             margin-top: 3rem;
@@ -430,9 +461,14 @@ def generate_html_report(result: dict[str, Any]) -> str:
 
         <div class="grid">
             <section class="card" style="grid-column: 1 / -1;">
-                <div class="card-header">
-                    <span class="card-icon">🔍</span>
-                    <h2>Hasil Analysis & Temuan</h2>
+                <div class="card-header" style="justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="card-icon">🔍</span>
+                        <h2>Hasil Analysis & Temuan</h2>
+                    </div>
+                    <div>
+                        <input type="text" id="searchInput" onkeyup="filterFindings()" placeholder="Cari temuan..." class="search-input">
+                    </div>
                 </div>
                 <div class="card-body">
                     {findings_html}
@@ -469,6 +505,34 @@ def generate_html_report(result: dict[str, Any]) -> str:
                 arrow.textContent = "▲";
             }}
         }}
+        
+        function toggleTable(btn) {{
+            var content = btn.nextElementSibling;
+            if (content.style.display === "block") {{
+                content.style.display = "none";
+                btn.innerHTML = btn.innerHTML.replace("▲", "▼");
+            }} else {{
+                content.style.display = "block";
+                btn.innerHTML = btn.innerHTML.replace("▼", "▲");
+            }}
+        }}
+        
+        function filterFindings() {{
+            var input = document.getElementById("searchInput");
+            if (!input) return;
+            var filter = input.value.toUpperCase();
+            var table = document.getElementById("findings-table");
+            if (!table) return;
+            var trs = table.querySelectorAll(".finding-row");
+            for (var i = 0; i < trs.length; i++) {{
+                var txtValue = trs[i].textContent || trs[i].innerText;
+                if (txtValue.toUpperCase().indexOf(filter) > -1) {{
+                    trs[i].style.display = "";
+                }} else {{
+                    trs[i].style.display = "none";
+                }}
+            }}
+        }}
     </script>
 </body>
 </html>
@@ -481,8 +545,8 @@ def _render_findings(findings: dict[str, Any]) -> str:
     for key, value in findings.items():
         val_html = _render_value(key, value)
         label = key.replace("_", " ").title()
-        rows.append(f"<tr><td class='key-col'>{_escape_html(label)}</td><td class='val-col'>{val_html}</td></tr>")
-    return f"<table><thead><tr><th>Parameter</th><th>Nilai</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        rows.append(f"<tr class='finding-row'><td class='key-col'>{_escape_html(label)}</td><td class='val-col'>{val_html}</td></tr>")
+    return f"<table id='findings-table'><thead><tr><th>Parameter</th><th>Nilai</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
 
 
 def _render_value(key: str, value: Any) -> str:
@@ -505,7 +569,8 @@ def _render_value(key: str, value: Any) -> str:
         sub_rows = []
         for k, v in value.items():
             sub_rows.append(f"<tr><td class='key-col' style='font-size:0.85rem;'>{_escape_html(str(k))}</td><td class='val-col'>{_render_value(str(k), v)}</td></tr>")
-        return f"<table style='margin:0; border: 1px solid var(--card-border); border-radius:4px;'><tbody>{''.join(sub_rows)}</tbody></table>"
+        table_html = f"<table style='margin:0; border: 1px solid var(--card-border); border-radius:4px;'><tbody>{''.join(sub_rows)}</tbody></table>"
+        return f"<div><button type='button' class='collapsible-btn inner-btn' onclick='toggleTable(this)'><span>Lihat Detail ({len(value)} items)</span><span>▼</span></button><div class='collapsible-content'>{table_html}</div></div>"
 
     if isinstance(value, list):
         if not value:
@@ -521,7 +586,8 @@ def _render_value(key: str, value: Any) -> str:
             for item in value:
                 cells = "".join(f"<td>{_escape_html(str(item.get(k, '')))}</td>" for k in keys)
                 body_rows.append(f"<tr>{cells}</tr>")
-            return f"<table style='margin:0;'><thead><tr>{header}</tr></thead><tbody>{''.join(body_rows)}</tbody></table>"
+            table_html = f"<table style='margin:0;'><thead><tr>{header}</tr></thead><tbody>{''.join(body_rows)}</tbody></table>"
+            return f"<div><button type='button' class='collapsible-btn inner-btn' onclick='toggleTable(this)'><span>Lihat Data ({len(value)} baris)</span><span>▼</span></button><div class='collapsible-content'>{table_html}</div></div>"
         return f"<pre>{_escape_html(json.dumps(value, indent=2))}</pre>"
 
     if isinstance(value, bool):
@@ -539,3 +605,9 @@ def _escape_html(text: str) -> str:
         .replace('"', "&quot;")
         .replace("'", "&#39;")
     )
+
+def generate_report(data: dict[str, Any], out_path: str) -> None:
+    """Generate and write the HTML report to the specified file path."""
+    html_content = generate_html_report(data)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(html_content)

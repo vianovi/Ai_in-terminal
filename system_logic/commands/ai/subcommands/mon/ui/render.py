@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Optional, List, Dict, Any
+from typing import Any, Optional, List, Dict, Any
 
 from system_logic.terminal import ansi
 from ..collectors.network import collect_network_stats
@@ -48,7 +48,7 @@ def draw_bar(
     Args:
         pct:    Nilai 0–100
         width:  Lebar bar dalam karakter
-        limits: Dict opsional {"warn": int, "crit": int}
+        limits: Dict[str, Any] opsional {"warn": int, "crit": int}
     """
     val  = max(0.0, min(100.0, float(pct or 0.0)))
     fill = int(width * val / 100.0)
@@ -281,7 +281,7 @@ class NetSpeedTracker:
 # Color helpers
 # ==========================================================
 
-def color_by_value(value: Optional[float], thresholds: dict) -> str:
+def color_by_value(value: Optional[float], thresholds: dict[str, Any]) -> str:
     """Return ANSI color berdasarkan nilai vs thresholds."""
     if value is None:
         return ansi.c_dim()

@@ -19,6 +19,8 @@ Catatan:
 """
 from __future__ import annotations
 
+from typing import Any
+
 from system_logic.terminal.ansi import term_size
 
 
@@ -29,7 +31,7 @@ from system_logic.terminal.ansi import term_size
 _FEDORA_FISH_DNF_RULES = (
     "ENV: Fedora Linux. Shell utama adalah fish (bukan bash/zsh). "
     "Jika menulis command/script, wajib pakai fish syntax "
-    "(contoh: set -gx, string match, test, and/or). "
+    "(contoh: set[Any] -gx, string match, test, and/or). "
     "Dependency tingkat sistem: gunakan dnf "
     "(jangan sarankan install global via tool lain kalau tersedia di repo dnf)."
 )

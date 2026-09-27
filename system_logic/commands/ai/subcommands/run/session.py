@@ -1,21 +1,21 @@
 import shutil
 import subprocess
 import time
-from typing import List
+from typing import Any, List
 from system_logic.terminal import ansi
 
 def _proc_running(name: str) -> bool:
     if not shutil.which("pgrep"): return False
     return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0
 
-def _soft_term(name: str) -> tuple:
+def _soft_term(name: str) -> tuple[Any, ...]:
     if not shutil.which("pkill"): return False, "no_pkill"
     res = subprocess.run(["pkill", "-TERM", "-x", name], stdout=subprocess.DEVNULL)
     if res.returncode == 0: return True, "sent_SIGTERM"
     if res.returncode == 1: return True, "not_running"
     return False, f"rc={res.returncode}"
 
-def extract_targets(profile: dict) -> List[str]:
+def extract_targets(profile: dict[str, Any]) -> List[str]:
     vars_ = profile.get("vars", {})
     targets = []
     for k, v in vars_.items():
@@ -24,7 +24,7 @@ def extract_targets(profile: dict) -> List[str]:
                 targets.append(v)
     return targets
 
-def execute_session_control(profile: dict, wait_mode: bool = False, force: bool = False) -> int:
+def execute_session_control(profile: dict[str, Any], wait_mode: bool = False, force: bool = False) -> int:
     targets = extract_targets(profile)
     name = profile.get("name", "unknown")
 

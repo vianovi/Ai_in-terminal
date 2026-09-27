@@ -1,12 +1,13 @@
+from typing import Any
 from system_logic.terminal import ansi
 from . import storage, ui, executor, session
 
-def find_profile(data: dict, name: str):
+def find_profile(data: dict[str, Any], name: str) -> Any:
     for p in data.get("profiles", []):
         if p.get("name") == name: return p
     return None
 
-def handle(argv: list, cfg: dict) -> int:
+def handle(argv: list[Any], cfg: dict[str, Any]) -> int:
     data, err = storage.load_profiles()
     if err:
         ansi.print_brief_error(err)

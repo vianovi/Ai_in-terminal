@@ -9,10 +9,7 @@ import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 
-try:
-    import psutil
-except ImportError:
-    psutil = None
+import psutil
 
 
 # ==========================================================
@@ -111,11 +108,14 @@ def collect_system_stats() -> Dict[str, Any]:
         cpu_count = psutil.cpu_count(logical=True) or 1
 
         # Load Average
+        load_1m: Optional[float] = None
+        load_5m: Optional[float] = None
+        load_15m: Optional[float] = None
         try:
             load = psutil.getloadavg()
             load_1m, load_5m, load_15m = load
         except (AttributeError, OSError):
-            load_1m = load_5m = load_15m = None
+            pass
 
         # RAM
         vm        = psutil.virtual_memory()
@@ -135,10 +135,11 @@ def collect_system_stats() -> Dict[str, Any]:
         swap_breakdown = collect_swap_breakdown()
 
         # Uptime
+        uptime_sec: Optional[int] = None
         try:
             uptime_sec = int(time.time() - psutil.boot_time())
         except (AttributeError, OSError):
-            uptime_sec = None
+            pass
 
         return {
             "ok":             True,

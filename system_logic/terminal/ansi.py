@@ -8,7 +8,7 @@ import threading
 import time
 from dataclasses import dataclass
 from shutil import get_terminal_size
-from typing import Optional, Iterable, Callable, Any
+from typing import Any, Optional, Iterable, Callable, Any
 
 
 # ============================================================
@@ -209,7 +209,7 @@ def tag(text: str, color: str) -> str:
 
 
 
-def format_route_label(info) -> str:
+def format_route_label(info: Any) -> str:
     """Format a RouteInfo (system_logic.core.routing) into a colored label string.
 
     This keeps UI concerns in UI layer while allowing common.route_for()
@@ -348,7 +348,7 @@ def flush_stdin() -> None:
     try:
         if not sys.stdin.isatty():
             return
-        import termios  # type: ignore
+        import termios
         termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
     except Exception:
         pass
@@ -366,14 +366,14 @@ class MuteInputDuringWait:
     def __init__(self) -> None:
         self._enabled = False
         self._fd: int | None = None
-        self._old_attrs = None
+        self._old_attrs: Any = None
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         flush_stdin()
         try:
             if not sys.stdin.isatty():
                 return self
-            import termios  # type: ignore
+            import termios
 
             self._fd = sys.stdin.fileno()
             self._old_attrs = termios.tcgetattr(self._fd)
@@ -384,7 +384,7 @@ class MuteInputDuringWait:
             lflags &= ~termios.ECHO
 
             if hasattr(termios, "ECHOCTL"):
-                lflags &= ~termios.ECHOCTL  # type: ignore[attr-defined]
+                lflags &= ~termios.ECHOCTL
 
             new_attrs[3] = lflags
             termios.tcsetattr(self._fd, termios.TCSANOW, new_attrs)
@@ -394,11 +394,11 @@ class MuteInputDuringWait:
 
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         flush_stdin()
         if self._enabled and self._fd is not None and self._old_attrs is not None:
             try:
-                import termios  # type: ignore
+                import termios
                 termios.tcsetattr(self._fd, termios.TCSANOW, self._old_attrs)
             except Exception:
                 pass
@@ -412,8 +412,8 @@ def prompt_text(prompt: str) -> str:
     If missing, fallback to built-in input().
     """
     try:
-        from prompt_toolkit import PromptSession  # type: ignore
-        from prompt_toolkit.formatted_text import ANSI  # type: ignore
+        from prompt_toolkit import PromptSession
+        from prompt_toolkit.formatted_text import ANSI
         return PromptSession().prompt(ANSI(prompt), mouse_support=False)
     except Exception:
         return input(prompt)
@@ -440,7 +440,7 @@ class Spinner:
     """
     Spinner for one-shot operations (ask/cmd): includes elapsed time.
     """
-    def __init__(self, message: str):
+    def __init__(self, message: str) -> None:
         self.message = message
         self._stop = threading.Event()
         self._mute = MuteInputDuringWait()
@@ -460,7 +460,7 @@ class Spinner:
         dt = max(0.0, time.time() - self._t0)
         _safe_write(f"{c_green()}{self._style.ok_mark}{c_reset()} {c_dim()}⏱ {dt:.2f}s{c_reset()}\n")
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self._t0 = time.time()
         self._mute.__enter__()
         if _isatty():
@@ -470,7 +470,7 @@ class Spinner:
             _safe_write(f"{self.message}\n")
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         try:
             self._stop.set()
             if self._thread.is_alive():
@@ -486,7 +486,7 @@ class ChatSpinner:
     - no timer
     - mutes user input while waiting
     """
-    def __init__(self, message: str = "Aku lagi mikir..."):
+    def __init__(self, message: str = "Aku lagi mikir...") -> None:
         self.message = message
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._spin, daemon=True)
@@ -504,7 +504,7 @@ class ChatSpinner:
             i += 1
         _safe_write(f"{c_green()}{self._style.ok_mark}{c_reset()}\n")
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self._mute.__enter__()
         if _isatty():
             self._thread.start()
@@ -512,7 +512,7 @@ class ChatSpinner:
             _safe_write(f"{self.message}\n")
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         try:
             self._stop.set()
             if self._thread.is_alive():

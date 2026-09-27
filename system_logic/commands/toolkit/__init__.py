@@ -5,7 +5,7 @@ system_logic.commands.toolkit
 Toolkit command package.
 """
 
-from typing import List
+from typing import Any, List
 
 __all__: List[str] = [
     "command",

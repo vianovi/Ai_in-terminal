@@ -3,7 +3,7 @@ MON Command Router.
 Entry point untuk semua subcommand 'ai mon'.
 """
 
-from typing import List
+from typing import List, Any
 from system_logic.terminal import ansi
 # REMOVED: from . import const  # ← Circular import!
 from .ui import (
@@ -16,7 +16,7 @@ from .ui import (
 )
 
 
-def handle(argv: List[str], cfg: dict) -> int:
+def handle(argv: List[str], cfg: dict[str, Any]) -> int:
     """
     Main router untuk 'ai mon' command.
 
@@ -39,8 +39,9 @@ def handle(argv: List[str], cfg: dict) -> int:
     # Check psutil availability
     try:
         import psutil
+        HAS_PSUTIL = True
     except ImportError:
-        psutil = None
+        HAS_PSUTIL = False
 
     if not argv:
         mode = "live"
@@ -59,7 +60,7 @@ def handle(argv: List[str], cfg: dict) -> int:
         return run_sensors_dump()
 
     # Check psutil for other commands
-    if psutil is None:
+    if not HAS_PSUTIL:
         ansi.print_brief_error("Monitoring features require 'psutil' library.")
         print("Install (Fedora): sudo dnf install python3-psutil")
         return 1
@@ -86,7 +87,7 @@ def handle(argv: List[str], cfg: dict) -> int:
         return 2
 
 
-def _print_help():
+def _print_help() -> None:
     """Print help text."""
     ansi.print_info("AI Monitor (MON) — System Cockpit & Intelligence")
     print()
@@ -131,6 +132,7 @@ def _print_help():
         from . import const
         print(f"{ansi.c_dim()}History DB:{ansi.c_reset()} {const.MON_HISTORY_PATH}")
     except ImportError:
+        pass
         # Fallback jika const error
         print(f"{ansi.c_dim()}History DB:{ansi.c_reset()} ~/.config/ai-term/mon_data/history.db")
 

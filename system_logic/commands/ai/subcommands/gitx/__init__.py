@@ -1,3 +1,4 @@
+from typing import Any
 """
 GitX — Git Cockpit (Safe Actions + Optional AI via API).
 

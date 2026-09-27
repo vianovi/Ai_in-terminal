@@ -23,7 +23,7 @@ class ToolkitUnitTests(unittest.TestCase):
         self.assertEqual(name, "document.pdf")
 
         # Test URL path fallback
-        headers_empty = {}
+        headers_empty: dict[str, str] = {}
         name2 = downloader.detect_filename_and_ext("https://example.com/files/image.png?v=123", headers_empty)
         self.assertEqual(name2, "image.png")
 
@@ -38,15 +38,51 @@ class ToolkitUnitTests(unittest.TestCase):
         self.assertIn("URL tidak valid", res["message"])
 
     def test_downloader_mock_success(self) -> None:
-        mock_response = MagicMock()
-        mock_response.geturl.return_value = "https://example.com/test.txt"
-        mock_response.headers = {"Content-Length": "12", "Content-Type": "text/plain"}
-        mock_response.read.side_effect = [b"hello world\n", b""]
-        mock_response.status = 200
+        import asyncio
+
+        class AsyncIter:
+            def __init__(self, items):
+                self.items = items
+                self.idx = 0
+            def __aiter__(self):
+                return self
+            async def __anext__(self):
+                if self.idx < len(self.items):
+                    val = self.items[self.idx]
+                    self.idx += 1
+                    return val
+                raise StopAsyncIteration
+
+        class MockResponse:
+            def __init__(self):
+                self.url = "https://example.com/test.txt"
+                self.status = 200
+                self.headers = {"Content-Length": "12", "Content-Type": "text/plain"}
+                self.content = self
+            def raise_for_status(self):
+                pass
+            def iter_chunked(self, n):
+                return AsyncIter([b"hello world\n"])
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, exc_type, exc_val, exc_tb):
+                pass
+
+        class MockRetryClient:
+            def __init__(self, *args, **kwargs):
+                self.resp = MockResponse()
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                pass
+            def head(self, url, **kwargs):
+                return self.resp
+            def get(self, url, **kwargs):
+                return self.resp
 
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = os.path.join(tmpdir, "out.txt")
-            with patch("urllib.request.urlopen", return_value=mock_response):
+            with patch("system_logic.commands.toolkit.downloader.RetryClient", new=MockRetryClient):
                 res = downloader.download_file("https://example.com/test.txt", out_path=out_file, progress_callback=None)
 
             self.assertEqual(res["status"], "ok")

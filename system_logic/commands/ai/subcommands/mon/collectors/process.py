@@ -3,12 +3,9 @@ MON Process Collector.
 Membaca: Top processes by RAM/CPU, Process monster detection.
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 
-try:
-    import psutil  # type: ignore
-except ImportError:
-    psutil = None
+import psutil
 
 
 def collect_process_stats(limit: int = 10) -> Dict[str, Any]:
@@ -32,7 +29,8 @@ def collect_process_stats(limit: int = 10) -> Dict[str, Any]:
         for p in psutil.process_iter(['pid', 'name', 'memory_info', 'cpu_percent', 'username']):
             try:
                 info = p.info
-                rss = info.get('memory_info').rss if info.get('memory_info') else 0
+                mem_info = info.get('memory_info')
+                rss = mem_info.rss if mem_info is not None else 0
                 procs.append({
                     "pid": info.get('pid'),
                     "name": info.get('name', 'unknown'),
@@ -60,7 +58,7 @@ def collect_process_stats(limit: int = 10) -> Dict[str, Any]:
         }
 
 
-def find_process_monster(whitelist: Optional[set] = None) -> Optional[Dict[str, Any]]:
+def find_process_monster(whitelist: Optional[Set[str]] = None) -> Optional[Dict[str, Any]]:
     """
     Mencari proses dengan RAM usage terbesar (untuk OOM killer).
 
