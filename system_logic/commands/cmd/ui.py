@@ -1,7 +1,7 @@
 """
 commands/cmd/ui.py
 ==================
-Display & rendering layer untuk `cmd` command.
+Display & rendering layer untuk `cmd` command (Line & Tab Indent Layout).
 
 Exported:
     print_help()                                          -> None
@@ -25,6 +25,7 @@ from system_logic.terminal.ansi import (
     c_red,
     c_reset,
     c_yellow,
+    hr,
     tag,
     term_size,
     wrap,
@@ -106,74 +107,48 @@ def print_help() -> None:
 
 
 # ============================================================
-# Public: Cyber-Card Result Renderer
+# Public: Clean Line & Tab-Indent Result Renderer
 # ============================================================
 
 def render_blocks(purpose: str, command: str, risk: str, backend: str) -> None:
     """
-    Render hasil generate ke terminal dalam format Cyber-Card Rounded Box.
+    Render hasil generate ke terminal tanpa box (menggunakan garis horizontal & indentasi spasi/tab).
     """
     cols, _ = term_size()
-    w = max(60, min(cols - 4, 90))
+    w = max(50, min(cols - 2, 85))
     name, emo = _persona(backend)
 
     risk_label, risk_color, risk_icon = _detect_risk_level(command, risk)
 
-    header_title = f" 🎯 COMMAND PROPOSAL ({emo} {name}) "
-    risk_badge = f" [ {risk_icon} {risk_label} ] "
+    header_text = f" {emo} {c_bold()}{name}{c_reset()} {c_dim()}•{c_reset()} {c_cyan()}{c_bold()}CMD PROPOSAL{c_reset()}"
+    badge_text = f"{risk_color}{c_bold()}[ {risk_icon} {risk_label} ]{c_reset()}"
     
-    title_len = len(header_title)
-    badge_len = len(risk_badge)
-    dash_count = max(4, w - 2 - title_len - badge_len)
-
-    top_border = (
-        f"{c_cyan()}╭─{c_bold()}{header_title}{c_reset()}"
-        f"{c_cyan()}{'─' * dash_count}{c_reset()}"
-        f"{c_bold()}{risk_color}{risk_badge}{c_reset()}"
-        f"{c_cyan()}─╮{c_reset()}"
-    )
-
-    bot_border = f"{c_cyan()}╰{'─' * (w - 2)}╯{c_reset()}"
-    border_l = f"{c_cyan()}│{c_reset()}"
-    border_r = f"{c_cyan()}│{c_reset()}"
-
-    def print_line(content: str) -> None:
-        clean = _strip_ansi(content)
-        pad = " " * max(0, (w - 2) - len(clean))
-        print(f"{border_l}{content}{pad}{border_r}")
-
-    print(f"\n{top_border}")
-    print_line("")
+    clean_hdr = _strip_ansi(header_text)
+    clean_bdg = _strip_ansi(badge_text)
+    spaces = " " * max(2, w - len(clean_hdr) - len(clean_bdg))
+    
+    print(f"\n{header_text}{spaces}{badge_text}")
+    print(f"{c_dim()}{hr(width=w)}{c_reset()}\n")
 
     # 1. Purpose section
     if purpose:
-        purpose_wrapped = wrap(purpose, width=w - 18).splitlines()
-        for i, line in enumerate(purpose_wrapped):
-            prefix = f"  {c_bold()}{c_yellow()}📌 Purpose{c_reset()} : " if i == 0 else "               "
-            print_line(f"{prefix}{line}")
-        print_line("")
+        print(f"  {c_yellow()}{c_bold()}📌 Purpose{c_reset()}")
+        print(f"     {wrap(purpose, width=w - 5)}\n")
 
     # 2. Command Section
-    print_line(f"  {c_bold()}{c_cyan()}💻 Command{c_reset()} :")
+    print(f"  {c_cyan()}{c_bold()}💻 Command{c_reset()}")
     cmd_str = command if command else "(kosong)"
-    cmd_wrapped = wrap(cmd_str, width=w - 12).splitlines()
-    for line in cmd_wrapped:
-        print_line(f"     {c_bold()}{c_green()}➜{c_reset()}  {c_bold()}{c_cyan()}{line}{c_reset()}")
-    print_line("")
+    print(f"     {c_bold()}{c_green()}➜  {cmd_str}{c_reset()}\n")
 
     # 3. Risk Section
     risk_text = risk if risk else "Tidak ada efek samping signifikan."
-    risk_wrapped = wrap(risk_text, width=w - 18).splitlines()
-    for i, line in enumerate(risk_wrapped):
-        prefix = f"  {c_bold()}{risk_color}⚠️ Risk{c_reset()}    : " if i == 0 else "               "
-        print_line(f"{prefix}{line}")
+    print(f"  {risk_color}{c_bold()}⚠️ Risk{c_reset()}")
+    print(f"     {wrap(risk_text, width=w - 5)}\n")
 
-    print_line("")
-    print(bot_border)
-
-    # 4. Action bar footer
+    # Footer separator & action bar
+    print(f"{c_dim()}{hr(width=w)}{c_reset()}")
     print(
-        f"\n  {c_dim()}👉 Aksi:{c_reset()} "
+        f"  {c_dim()}👉 Aksi:{c_reset()} "
         f"{c_bold()}{c_green()}[r] Run{c_reset()}  {c_dim()}│{c_reset()}  "
         f"{c_bold()}{c_cyan()}[c] Copy{c_reset()}  {c_dim()}│{c_reset()}  "
         f"{c_bold()}{c_yellow()}[e] Edit{c_reset()}  {c_dim()}│{c_reset()}  "
