@@ -1,7 +1,7 @@
 """
 commands/ask/ui.py
 ==================
-Display & rendering layer untuk `ask` command (Warm & Romantic Style).
+Display & rendering layer untuk `ask` command (Super Clean Full-Width Style).
 
 Exported:
     persona_label(backend)                              -> tuple[str, str]
@@ -34,99 +34,131 @@ from system_logic.terminal.ansi import (
 )
 
 
+# ============================================================
+# Persona resolver
+# ============================================================
+
+def persona_label(backend: str) -> tuple[str, str]:
+    if backend == "api":
+        return ("Sili Pinter", "💍")
+    return ("Sili AI", "🌿")
 
 
 # ============================================================
-# Antigravity CLI Engine Chat UI Layer
+# Answer rendering (Oneshot)
 # ============================================================
 
-def _strip_ansi(text: str) -> str:
-    return re.sub(r'\x1b\[[0-9;]*m', '', text)
+def format_answer_block(backend: str, answer: str) -> str:
+    cols, _ = term_size()
+    w = max(40, cols - 2)
+    label, emo = persona_label(backend)
+    header = f"{c_bold()}{emo} {label}:{c_reset()}"
+    body   = wrap((answer or "").strip(), width=w)
+    return f"{header}\n{body}\n"
 
+
+# ============================================================
+# Help
+# ============================================================
+
+def print_help() -> None:
+    cols, _ = term_size()
+    w = max(40, cols - 2)
+    lines: list[str] = [
+        (
+            f"{tag('SILI', c_cyan())} {tag('ASK', c_yellow())} "
+            f"{c_dim()}•{c_reset()} ngobrol/oneshot di terminal"
+        ),
+        "",
+        wrap("📌 Cara pakai:", width=w),
+        wrap('  ask "pertanyaanmu"', width=w),
+        wrap("  ask --chat", width=w),
+        "",
+        wrap("🎛️  Flags:", width=w),
+        wrap("  --chat, -c   Masuk mode chat (alt-screen)", width=w),
+        wrap("  --plain      Output polos (tanpa header/emoji) — cocok buat piping", width=w),
+        wrap("  --help, -h   Tampilkan halaman ini", width=w),
+        "",
+        wrap("💡 Tips cepat:", width=w),
+        wrap(
+            "  Mode API = 'Sili Pinter 💍' (hangat & dewasa). "
+            "Mode LOCAL = 'Sili AI 🌿' (teman lembut).",
+            width=w,
+        ),
+        wrap(
+            "  Keluar dari chat: ketik 'exit' atau 'keluar' (Ctrl+C juga bisa).",
+            width=w,
+        ),
+    ]
+    print("\n".join(lines))
+
+
+# ============================================================
+# Super Clean Full-Width Chat UI Layer
+# ============================================================
 
 def print_chat_header(mode: str, current_route: str, plain: bool) -> None:
     clear_screen()
     if plain:
-        print(f"ANTIGRAVITY CLI CHAT • {current_route}\n")
+        print(f"SILI CHAT • {current_route}\n")
         return
     cols, _ = term_size()
-    w = max(60, min(cols - 2, 92))
-    
-    title = " 🚀 ANTIGRAVITY CLI ENGINE "
-    model_tag = f" [ {mode.upper()} • {current_route} ] "
-    
-    t_len = len(title)
-    m_len = len(model_tag)
-    dashes = max(4, w - 2 - t_len - m_len)
-    
-    top_line = (
-        f"{c_bold()}{c_cyan()}╭─{c_reset()}"
-        f"{c_bold()}{c_cyan()}{title}{c_reset()}"
-        f"{c_cyan()}{'─' * dashes}{c_reset()}"
-        f"{c_bold()}{c_yellow()}{model_tag}{c_reset()}"
-        f"{c_cyan()}─╮{c_reset()}"
-    )
-    bot_line = f"{c_cyan()}╰{'─' * (w - 2)}╯{c_reset()}"
-    border = f"{c_cyan()}│{c_reset()}"
-    
-    def print_l(text: str):
-        clean = _strip_ansi(text)
-        pad = " " * max(0, (w - 2) - len(clean))
-        print(f"{border}{text}{pad}{border}")
-
-    print(f"\n{top_line}")
-    print_l(f"  {c_dim()}Tips:{c_reset()} {c_bold()}'exit'{c_reset()} {c_dim()}(keluar){c_reset()}  {c_dim()}│{c_reset()}  {c_bold()}'Ctrl+C'{c_reset()} {c_dim()}(interrupt){c_reset()}")
-    print(bot_line)
-    print()
+    w = max(40, cols - 2)
+    print(f"\n{c_bold()}{c_cyan()}SILI CHAT{c_reset()} {c_dim()}•{c_reset()} {c_yellow()}{c_bold()}{current_route}{c_reset()}")
+    print(f"{c_dim()}exit / keluar untuk menutup sesi • Ctrl+C untuk dibatalkan{c_reset()}")
+    print(f"{c_dim()}{hr(width=w)}{c_reset()}\n")
 
 
 def print_user_turn(text: str, plain: bool) -> None:
     cols, _ = term_size()
-    w = max(60, min(cols - 2, 92))
+    w = max(40, cols - 2)
     if plain:
         print(f"User: {text}\n")
         return
-    border = f"{c_cyan()}│{c_reset()}"
-    
-    header = f"{c_cyan()}┌── {c_bold()}{c_cyan()}👤 USER INPUT{c_reset()}{c_cyan()} {'─' * max(4, w - 18)}┐{c_reset()}"
-    footer = f"{c_cyan()}└{'─' * (w - 2)}┘{c_reset()}"
-
-    print(header)
-    for line in wrap(text, width=w - 6).splitlines():
-        clean = _strip_ansi(f"  {line}")
-        pad = " " * max(0, (w - 2) - len(clean))
-        print(f"{border}  {line}{pad}{border}")
-    print(footer)
-    print()
+    print(f"{c_bold()}{c_cyan()}User ›{c_reset()} {wrap(text, width=w - 8)}\n")
 
 
 def print_chat_turn(label: str, backend: str, answer: str, plain: bool) -> None:
     cols, _ = term_size()
-    w = max(60, min(cols - 2, 92))
+    w = max(40, cols - 2)
     if plain:
         print(f"{label}: {answer}\n")
         return
     _, emo = persona_label(backend)
-    border = f"{c_magenta()}│{c_reset()}"
-    
-    title = f" {emo} {label} "
-    badge = f" [ RESPONSE OK ] "
-    t_len = len(title)
-    b_len = len(badge)
-    dashes = max(4, w - 2 - t_len - b_len)
+    print(f"{c_bold()}{c_magenta()}{emo} {label}:{c_reset()}\n{wrap(answer, width=w)}\n")
+    print(f"{c_dim()}{hr(width=w)}{c_reset()}\n")
 
-    header = (
-        f"{c_magenta()}╭─{c_bold()}{c_magenta()}{title}{c_reset()}"
-        f"{c_magenta()}{'─' * dashes}{c_reset()}"
-        f"{c_bold()}{c_green()}{badge}{c_reset()}"
-        f"{c_magenta()}─╮{c_reset()}"
-    )
-    footer = f"{c_magenta()}╰{'─' * (w - 2)}╯{c_reset()}"
 
-    print(header)
-    for line in wrap(answer, width=w - 6).splitlines():
-        clean = _strip_ansi(f"  {line}")
-        pad = " " * max(0, (w - 2) - len(clean))
-        print(f"{border}  {line}{pad}{border}")
-    print(footer)
-    print()
+def print_chat_turn_stream(label: str, backend: str, stream_iter: Any, plain: bool) -> str:
+    cols, _ = term_size()
+    w = max(40, cols - 2)
+    if not plain:
+        _, emo = persona_label(backend)
+        print(f"{c_bold()}{c_magenta()}{emo} {label}:{c_reset()} ")
+    else:
+        sys.stdout.write(f"{label}: ")
+        
+    sys.stdout.flush()
+    full_answer = ""
+    for chunk in stream_iter:
+        sys.stdout.write(chunk)
+        sys.stdout.flush()
+        full_answer += chunk
+    print(f"\n\n{c_dim()}{hr(width=w)}{c_reset()}\n")
+    return full_answer
+
+
+# ============================================================
+# Utility display (dipanggil dari modul eksternal / bridge)
+# ============================================================
+
+def print_generated_block_header(backend: str) -> None:
+    cols, _ = term_size()
+    w = max(40, cols - 2)
+    label, emo = persona_label(backend)
+    print(f"{c_bold()}{emo} {label}:{c_reset()} {c_dim()}(hasil generate){c_reset()}")
+    print(f"{c_dim()}{hr(width=w)}{c_reset()}")
+
+
+def print_root_help_hint() -> None:
+    print_info("Coba: ./ai-term ask --help")

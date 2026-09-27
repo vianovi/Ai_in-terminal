@@ -427,7 +427,7 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
             # --- Baca input user ---
             try:
                 flush_stdin()
-                user = prompt_text("💬 Antigravity › ").strip()
+                user = prompt_text("User › ").strip()
             except KeyboardInterrupt:
                 exit_requested = True
                 interrupted    = True
