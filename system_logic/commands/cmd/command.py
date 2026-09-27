@@ -350,7 +350,8 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
             except Exception as ex:
                 record_last_error("cmd_generate", "api", str(ex))
                 flush_stdin()
-                print_system("😿 API error. Fallback ke LOCAL.")
+                reason = translate_api_error(ex)
+                print_system(f"😿 API error ({reason}). Fallback ke LOCAL.")
                 used_backend = "local"
                 sys_prompt = prompt_cmd_local(pwd)
                 messages = _build_messages(sys_prompt, mem_ctx, user_text)

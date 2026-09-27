@@ -15,6 +15,7 @@ TARGET_SUBCOMMANDS = [
     "run",      # core + AI run features
     "help",     # Core help (built-in)
     "status",   # Core + AI status
+    "models",   # List AI models
     "mon",      # core + monitoring features
     "gitx",     # core + git features
     "ghx",      # pending (GitHub CLI)

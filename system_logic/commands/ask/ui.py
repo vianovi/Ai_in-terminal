@@ -184,3 +184,24 @@ def print_root_help_hint() -> None:
     Dipakai oleh modul eksternal (e.g. app/bridge.py).
     """
     print_info("Coba: ./ai-term ask --help")
+import sys
+def print_chat_turn_stream(label: str, backend: str, stream_iter, plain: bool) -> str:
+    cols, _ = term_size()
+    if not plain:
+        _, emo = persona_label(backend)
+        print(f"{c_dim()}{hr(width=min(cols, 56))}{c_reset()}")
+        sys.stdout.write(f"{c_bold()}{emo} {label}:{c_reset()} ")
+    else:
+        sys.stdout.write(f"{label}: ")
+        
+    sys.stdout.flush()
+    
+    full_answer = ""
+    # Very basic streaming print, ignoring word wrap for realtime feel
+    for chunk in stream_iter:
+        sys.stdout.write(chunk)
+        sys.stdout.flush()
+        full_answer += chunk
+    
+    print("\n")
+    return full_answer

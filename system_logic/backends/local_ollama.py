@@ -121,3 +121,28 @@ def readiness(cfg: dict[str, Any]) -> dict[str, Any]:
     res["detail"] = "Model terdeteksi dan self-test inference berhasil."
     res["langkah"] = ["Kamu bisa pakai ask/cmd di mode local atau auto."]
     return res
+
+from collections.abc import Iterator
+import json
+import urllib.request
+
+def chat_stream(host: str, model: str, messages: list[dict[str, Any]], timeout: float, num_predict: int) -> Iterator[str]:
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": True,
+        "options": {
+            "num_predict": int(num_predict),
+            "num_ctx": 2048,
+        },
+    }
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(f"{host}/api/chat", data=data, headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        for line in resp:
+            if line:
+                try:
+                    chunk = json.loads(line.decode("utf-8"))
+                    yield chunk.get("message", {}).get("content", "")
+                except Exception:
+                    pass

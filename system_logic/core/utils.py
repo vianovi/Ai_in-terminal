@@ -83,3 +83,17 @@ def normalize_model_id(model: str) -> str:
     """
     m = (model or "").strip()
     return m[7:] if m.startswith("models/") else m
+
+def translate_api_error(ex: Exception) -> str:
+    msg = str(ex).lower()
+    if "429" in msg or "quota" in msg or "exhausted" in msg:
+        return "Limit kuota API tercapai"
+    if "400" in msg or "api key not valid" in msg or "invalid_argument" in msg:
+        return "Kunci API tidak valid"
+    if "503" in msg or "unavailable" in msg or "overloaded" in msg:
+        return "Server AI sedang penuh/sibuk"
+    if "404" in msg or "not found" in msg:
+        return "Model tidak ditemukan"
+    if "timeout" in msg:
+        return "Koneksi timeout"
+    return "Gangguan koneksi/sistem"

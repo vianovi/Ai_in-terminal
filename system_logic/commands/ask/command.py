@@ -86,6 +86,7 @@ from system_logic.backends.local_ollama import (
     local_model_for,
 )
 from system_logic.backends.api_gemini import (
+    generate_stream as gemini_generate_stream,
     generate as gemini_generate,
     validate_api_config,
     gemini_model_id,
@@ -460,16 +461,13 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                     # Lanjut ke LOCAL path di bawah (tidak continue)
                 else:
                     try:
-                        with ChatSpinner("Sili Pinter 💍 lagi mikir..."):
-                            answer = gemini_generate(
-                                cfg, history, timeout=90, max_output_tokens=api_tokens_chat()
-                            )
+                        stream_it = gemini_generate_stream(
+                            cfg, history, timeout=90, max_output_tokens=api_tokens_chat()
+                        )
+                        answer = ask_ui.print_chat_turn_stream(label, "api", stream_it, plain)
                         flush_stdin()
                         used_api_at_least_once = True
                         history.append({"role": "assistant", "content": answer})
-                        ask_ui.print_chat_turn(
-                            label, backend="api", answer=answer, plain=plain
-                        )
                         continue
                     except KeyboardInterrupt:
                         record_last_error(
@@ -483,7 +481,8 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                     except Exception as ex:
                         record_last_error("ask_chat", "api", str(ex))
                         if not plain:
-                            print_system("😿 API error. Fallback ke LOCAL.")
+                            reason = translate_api_error(ex)
+                            print_system(f"😿 API error ({reason}). Fallback ke LOCAL.")
                         # Fallback: ganti backend + update system prompt di history
                         backend  = "local"
                         route    = f"AUTO→LOCAL • {local_model_for(cfg, 'ask') or '(unset)'}"
@@ -498,15 +497,12 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                 host  = ollama_host(cfg)
                 model = local_model_for(cfg, "ask") or "llama3.1:8b"
                 tok   = local_tokens_for_chat(user)
-                with ChatSpinner("Sili AI 🌿 lagi mikir..."):
-                    answer = ollama_chat(
-                        host, model, history, timeout=260, num_predict=tok
-                    )
+                stream_it = ollama_chat_stream(
+                    host, model, history, timeout=260, num_predict=tok
+                )
+                answer = ask_ui.print_chat_turn_stream(label, "local", stream_it, plain)
                 flush_stdin()
                 history.append({"role": "assistant", "content": answer})
-                ask_ui.print_chat_turn(
-                    label, backend="local", answer=answer, plain=plain
-                )
             except KeyboardInterrupt:
                 record_last_error(
                     "ask_chat", "local",
