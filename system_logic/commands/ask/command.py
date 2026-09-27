@@ -318,12 +318,12 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
             messages = _build_messages(prompt_api_oneshot(), mem_ctx, text)
             flush_stdin()
             try:
-                stream_it = gemini_generate_stream(
-                    cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
-                )
-                label, _ = ask_ui.persona_label("api")
-                ans = ask_ui.print_chat_turn_stream(label, "api", stream_it, plain)
+                with Spinner("Sili Pinter 💍 lagi nyusun jawaban..."):
+                    ans = gemini_generate(
+                        cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
+                    )
                 flush_stdin()
+                _render_oneshot(cfg, user_text=text, backend="api", answer=ans, plain=plain)
                 return 0
             except KeyboardInterrupt:
                 record_last_error(
@@ -349,12 +349,16 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
         host  = ollama_host(cfg)
         model = local_model_for(cfg, "ask") or "llama3.1:8b"
         tok   = local_tokens_for_ask(text)
-        stream_it = ollama_chat_stream(
-            host, model, messages, timeout=220, num_predict=tok
-        )
-        label, _ = ask_ui.persona_label("local")
-        ans = ask_ui.print_chat_turn_stream(label, "local", stream_it, plain)
+        with Spinner("Sili AI 🌿 lagi nyusun jawaban..."):
+            ans = ollama_chat(host, model, messages, timeout=220, num_predict=tok)
         flush_stdin()
+        _render_oneshot(
+            cfg,
+            user_text=text,
+            backend="local",
+            answer=_sanitize_paragraph(ans),
+            plain=plain,
+        )
         return 0
     except KeyboardInterrupt:
         record_last_error(
@@ -458,13 +462,17 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                     # Lanjut ke LOCAL path di bawah (tidak continue)
                 else:
                     try:
-                        stream_it = gemini_generate_stream(
-                            cfg, history, timeout=90, max_output_tokens=api_tokens_chat()
-                        )
-                        answer = ask_ui.print_chat_turn_stream(label, "api", stream_it, plain)
+                        with ChatSpinner("Sili Pinter 💍 lagi mikir..."):
+                            answer = gemini_generate(
+                                cfg, history, timeout=90, max_output_tokens=api_tokens_chat()
+                            )
                         flush_stdin()
                         used_api_at_least_once = True
                         history.append({"role": "assistant", "content": answer})
+                        ask_ui.print_chat_turn(
+                            label, backend="api", answer=answer, plain=plain
+                        )
+                        continue
                         continue
                     except KeyboardInterrupt:
                         record_last_error(
@@ -494,12 +502,15 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                 host  = ollama_host(cfg)
                 model = local_model_for(cfg, "ask") or "llama3.1:8b"
                 tok   = local_tokens_for_chat(user)
-                stream_it = ollama_chat_stream(
-                    host, model, history, timeout=260, num_predict=tok
-                )
-                answer = ask_ui.print_chat_turn_stream(label, "local", stream_it, plain)
+                with ChatSpinner("Sili AI 🌿 lagi mikir..."):
+                    answer = ollama_chat(
+                        host, model, history, timeout=260, num_predict=tok
+                    )
                 flush_stdin()
                 history.append({"role": "assistant", "content": answer})
+                ask_ui.print_chat_turn(
+                    label, backend="local", backend_label=label, answer=answer, plain=plain
+                )
             except KeyboardInterrupt:
                 record_last_error(
                     "ask_chat", "local",
