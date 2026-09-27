@@ -1,7 +1,7 @@
 """
 commands/ask/ui.py
 ==================
-Display & rendering layer untuk `ask` command (Super Clean Full-Width Style).
+Display & rendering layer untuk `ask` command (Polished Full-Width Style).
 
 Exported:
     persona_label(backend)                              -> tuple[str, str]
@@ -25,6 +25,7 @@ from system_logic.terminal.ansi import (
     c_magenta,
     c_reset,
     c_yellow,
+    c_green,
     hr,
     print_info,
     tag,
@@ -94,7 +95,7 @@ def print_help() -> None:
 
 
 # ============================================================
-# Super Clean Full-Width Chat UI Layer
+# Polished Clean Full-Width Chat UI Layer
 # ============================================================
 
 def print_chat_header(mode: str, current_route: str, plain: bool) -> None:
@@ -104,8 +105,8 @@ def print_chat_header(mode: str, current_route: str, plain: bool) -> None:
         return
     cols, _ = term_size()
     w = max(40, cols - 2)
-    print(f"\n{c_bold()}{c_cyan()}SILI CHAT{c_reset()} {c_dim()}•{c_reset()} {c_yellow()}{c_bold()}{current_route}{c_reset()}")
-    print(f"{c_dim()}exit / keluar untuk menutup sesi • Ctrl+C untuk dibatalkan{c_reset()}")
+    print(f"\n {tag('SILI CHAT', c_cyan())} {c_dim()}•{c_reset()} {tag(mode.upper(), c_yellow())} {c_dim()}•{c_reset()} {c_bold()}{c_green()}{current_route}{c_reset()}")
+    print(f" {c_dim()}⌨️  exit/keluar untuk menutup sesi  •  Ctrl+C untuk dibatalkan{c_reset()}")
     print(f"{c_dim()}{hr(width=w)}{c_reset()}\n")
 
 
@@ -115,7 +116,7 @@ def print_user_turn(text: str, plain: bool) -> None:
     if plain:
         print(f"User: {text}\n")
         return
-    print(f"{c_bold()}{c_cyan()}User ›{c_reset()} {wrap(text, width=w - 8)}\n")
+    print(f"{c_bold()}{c_cyan()}👤 User ›{c_reset()} {wrap(text, width=w - 10)}\n")
 
 
 def print_chat_turn(label: str, backend: str, answer: str, plain: bool) -> None:
