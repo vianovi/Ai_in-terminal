@@ -116,7 +116,7 @@ def format_answer_block(backend: str, answer: str) -> str:
     cols, _ = term_size()
     w = max(40, cols - 2)
     label, emo = persona_label(backend)
-    header = f"{c_bold()}{emo} {label}:{c_reset()}"
+    header = f"\n{c_bold()}{emo} {label}:{c_reset()}"
     body   = format_markdown_ansi((answer or "").strip(), width=w)
     return f"{header}\n{body}\n"
 
@@ -189,7 +189,7 @@ def print_chat_turn(label: str, backend: str, answer: str, plain: bool) -> None:
         print(f"{label}: {answer}\n")
         return
     _, emo = persona_label(backend)
-    print(f"{c_bold()}{c_magenta()}{emo} {label}:{c_reset()}")
+    print(f"\n{c_bold()}{c_magenta()}{emo} {label}:{c_reset()}")
     print(format_markdown_ansi(answer, width=w))
     print(f"\n{c_dim()}{hr(width=w)}{c_reset()}\n")
 
