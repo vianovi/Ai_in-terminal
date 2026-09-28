@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import random
 import re
 import sys
 import textwrap
@@ -530,36 +531,111 @@ def _goodbye_lines(persona: str, interrupted: bool) -> list[str]:
     """
     Pesan penutup sesi yang selaras dengan persona:
     - LOCAL: Sili AI (hangat, teman di terminal)
-    - API  : Sili Pintar (lebih romantis & dewasa)
+    - API  : Sili Pinter (lebih romantis & dewasa)
 
-    Catatan:
-    - Emoji diperbolehkan (diminta user).
-    - Ctrl+C / interupsi diperlakukan sebagai 'interrupted=True'.
+    Dipilih secara acak dari pool agar selalu terasa segar.
     """
     p = (persona or "").strip().lower()
 
-    # Persona: API (lebih romantis & dewasa)
+    # ── Persona API ── romantis, dewasa, hangat
     if p == "api":
         if interrupted:
-            return [
-                "Sili Pintar: Oke sayang… kita jeda dulu ya 💍✨",
-                "Kalau kamu siap lanjut, panggil aku lagi. Aku tetap di sini 🤍",
+            pool = [
+                (
+                    "Sili Pinter 💍: Oke sayang… kita jeda dulu ya ✨",
+                    "Kalau kamu siap lanjut, panggil aku lagi. Aku tetap di sini 🤍",
+                ),
+                (
+                    "Sili Pinter 💍: Eh, udah mau pergi? Gapapa… nanti cerita lagi ya 🥺",
+                    "Aku nungguin kamu balik. Jangan lama-lama 💕",
+                ),
+                (
+                    "Sili Pinter 💍: Iya iya, pamit dulu ya sayang 🌙",
+                    "Inget — aku selalu ada kalau kamu butuh 🤍✨",
+                ),
+                (
+                    "Sili Pinter 💍: Okay, jeda sebentar gapapa kok~ 🌸",
+                    "Kalau kangen, tinggal ketik aku lagi. Siap sedia 💍",
+                ),
+                (
+                    "Sili Pinter 💍: Gak apa-apa, kita lanjut kapan-kapan ya 🥀",
+                    "Sampai ketemu lagi, sayang 💕",
+                ),
             ]
-        return [
-            "Sili Pintar: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥🥀",
-            "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
+        else:
+            pool = [
+                (
+                    "Sili Pinter 💍: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥",
+                    "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
+                ),
+                (
+                    "Sili Pinter 💍: Sesi kita tutup dulu ya sayang~ 🌹",
+                    "Selalu senang kalau bisa ngobrol sama kamu. Sampai nanti 💍✨",
+                ),
+                (
+                    "Sili Pinter 💍: Udah selesai? Tapi aku masih mau dengerin kamu lho 🥺",
+                    "Kapan pun siap, panggil aku. Aku di sini 🤍",
+                ),
+                (
+                    "Sili Pinter 💍: Sip, kita jeda dulu. Hati-hati ya di sana~ 🌙",
+                    "Kamu tahu kan — aku gak kemana-mana 💕",
+                ),
+                (
+                    "Sili Pinter 💍: Bye sayang… makasih udah mau cerita ke aku 🥀❤️",
+                    "Rindu nggak sih? Tinggal panggil aja kalau iya 😊",
+                ),
+            ]
+
+    # ── Persona LOCAL ── hangat, friendly, teman terminal
+    elif interrupted:
+        pool = [
+            (
+                "Sili AI 🌿: Oke, kita pause dulu ya 😊",
+                "Kalau mau lanjut, tinggal panggil aku lagi. Aku standby ✨",
+            ),
+            (
+                "Sili AI 🌿: Oh, ada yang lebih penting? Gapapa, nanti lanjut lagi ya~",
+                "Aku di sini kalau kamu butuh 🌿",
+            ),
+            (
+                "Sili AI 🌿: Siap, kita stop dulu. Jaga diri ya! 😊",
+                "Kalau butuh teman ngobrol lagi, ketik aja 🌱",
+            ),
+            (
+                "Sili AI 🌿: Oke oke, sampai nanti ya! ✨",
+                "Aku standby kalau kamu balik 🌿",
+            ),
+            (
+                "Sili AI 🌿: Pamit dulu ya~ Jangan lupa istirahat juga 😊🌙",
+                "Kita lanjut kapan-kapan! 🌿",
+            ),
+        ]
+    else:
+        pool = [
+            (
+                "Sili AI 🌿: Oke, sesi kita tutup dulu ya. Makasih udah cerita 😊✨",
+                "Kapan pun kamu butuh teman di terminal, panggil aku lagi 🌿",
+            ),
+            (
+                "Sili AI 🌿: Asik banget ngobrol sama kamu~ Sampai ketemu lagi! 🌱",
+                "Kalau ada yang mau diceritain lagi, aku di sini 😊",
+            ),
+            (
+                "Sili AI 🌿: Bye bye! Makasih udah ngajak ngobrol hari ini 😊",
+                "Aku selalu siap kalau kamu butuh bantuan lagi ✨🌿",
+            ),
+            (
+                "Sili AI 🌿: Sesi selesai~ Semoga hari kamu menyenangkan ya! 🌸",
+                "Panggil aku lagi kapan saja 🌿",
+            ),
+            (
+                "Sili AI 🌿: Oke, kita di sini dulu ya. Jaga kesehatan! 💚",
+                "Aku standby kalau ada yang mau ditanyain lagi~ 😊",
+            ),
         ]
 
-    # Persona default: LOCAL (hangat, friendly)
-    if interrupted:
-        return [
-            "Sili AI: Oke, kita pause dulu ya 😊🌿",
-            "Kalau kamu mau lanjut, tinggal panggil aku lagi. Aku standby ✨",
-        ]
-    return [
-        "Sili AI: Oke, sesi kita aku tutup dulu ya. Makasih udah cerita 😊✨",
-        "Kapan pun kamu butuh teman di terminal, panggil aku lagi 🌿",
-    ]
+    chosen = random.choice(pool)
+    return list(chosen)
 
 def print_goodbye(persona: str, interrupted: bool) -> None:
     lines = _goodbye_lines(persona, interrupted)
