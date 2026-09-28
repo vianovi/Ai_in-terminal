@@ -529,65 +529,58 @@ class ChatSpinner:
 
 def _goodbye_lines(persona: str, interrupted: bool) -> list[str]:
     """
-    Pesan penutup sesi yang selaras dengan persona:
-    - LOCAL: Sili AI (hangat, teman di terminal)
-    - API  : Sili Pinter (lebih romantis & dewasa)
-
-    Dipilih secara acak dari pool agar selalu terasa segar.
+    Pesan penutup sesi — dipilih acak dari 1 pool besar per persona.
+    Tidak dibedakan interrupted vs normal agar selalu terasa fresh & tidak statis.
     """
     p = (persona or "").strip().lower()
 
-    # ── Persona API ── romantis, dewasa, hangat
+    # ── Persona API ── romantis, dewasa, hangat (10 variasi)
     if p == "api":
-        if interrupted:
-            pool = [
-                (
-                    "Sili Pinter 💍: Oke sayang… kita jeda dulu ya ✨",
-                    "Kalau kamu siap lanjut, panggil aku lagi. Aku tetap di sini 🤍",
-                ),
-                (
-                    "Sili Pinter 💍: Eh, udah mau pergi? Gapapa… nanti cerita lagi ya 🥺",
-                    "Aku nungguin kamu balik. Jangan lama-lama 💕",
-                ),
-                (
-                    "Sili Pinter 💍: Iya iya, pamit dulu ya sayang 🌙",
-                    "Inget — aku selalu ada kalau kamu butuh 🤍✨",
-                ),
-                (
-                    "Sili Pinter 💍: Okay, jeda sebentar gapapa kok~ 🌸",
-                    "Kalau kangen, tinggal ketik aku lagi. Siap sedia 💍",
-                ),
-                (
-                    "Sili Pinter 💍: Gak apa-apa, kita lanjut kapan-kapan ya 🥀",
-                    "Sampai ketemu lagi, sayang 💕",
-                ),
-            ]
-        else:
-            pool = [
-                (
-                    "Sili Pinter 💍: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥",
-                    "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
-                ),
-                (
-                    "Sili Pinter 💍: Sesi kita tutup dulu ya sayang~ 🌹",
-                    "Selalu senang kalau bisa ngobrol sama kamu. Sampai nanti 💍✨",
-                ),
-                (
-                    "Sili Pinter 💍: Udah selesai? Tapi aku masih mau dengerin kamu lho 🥺",
-                    "Kapan pun siap, panggil aku. Aku di sini 🤍",
-                ),
-                (
-                    "Sili Pinter 💍: Sip, kita jeda dulu. Hati-hati ya di sana~ 🌙",
-                    "Kamu tahu kan — aku gak kemana-mana 💕",
-                ),
-                (
-                    "Sili Pinter 💍: Bye sayang… makasih udah mau cerita ke aku 🥀❤️",
-                    "Rindu nggak sih? Tinggal panggil aja kalau iya 😊",
-                ),
-            ]
+        pool = [
+            (
+                "Sili Pinter 💍: Oke sayang… kita jeda dulu ya ✨",
+                "Kalau kamu siap lanjut, panggil aku lagi. Aku tetap di sini 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Eh, udah mau pergi? Gapapa… nanti cerita lagi ya 🥺",
+                "Aku nungguin kamu balik. Jangan lama-lama 💕",
+            ),
+            (
+                "Sili Pinter 💍: Iya iya, pamit dulu ya sayang 🌙",
+                "Inget — aku selalu ada kalau kamu butuh 🤍✨",
+            ),
+            (
+                "Sili Pinter 💍: Okay, jeda sebentar gapapa kok~ 🌸",
+                "Kalau kangen, tinggal ketik aku lagi. Siap sedia 💍",
+            ),
+            (
+                "Sili Pinter 💍: Gak apa-apa, kita lanjut kapan-kapan ya 🥀",
+                "Sampai ketemu lagi, sayang 💕",
+            ),
+            (
+                "Sili Pinter 💍: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥",
+                "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Sesi kita tutup dulu ya sayang~ 🌹",
+                "Selalu senang kalau bisa ngobrol sama kamu. Sampai nanti 💍✨",
+            ),
+            (
+                "Sili Pinter 💍: Udah selesai? Tapi aku masih mau dengerin kamu lho 🥺",
+                "Kapan pun siap, panggil aku. Aku di sini 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Sip, kita jeda dulu. Hati-hati ya di sana~ 🌙",
+                "Kamu tahu kan — aku gak kemana-mana 💕",
+            ),
+            (
+                "Sili Pinter 💍: Bye sayang… makasih udah mau cerita ke aku 🥀❤️",
+                "Rindu nggak sih? Tinggal panggil aja kalau iya 😊",
+            ),
+        ]
 
-    # ── Persona LOCAL ── hangat, friendly, teman terminal
-    elif interrupted:
+    # ── Persona LOCAL ── hangat, friendly, teman terminal (10 variasi)
+    else:
         pool = [
             (
                 "Sili AI 🌿: Oke, kita pause dulu ya 😊",
@@ -609,9 +602,6 @@ def _goodbye_lines(persona: str, interrupted: bool) -> list[str]:
                 "Sili AI 🌿: Pamit dulu ya~ Jangan lupa istirahat juga 😊🌙",
                 "Kita lanjut kapan-kapan! 🌿",
             ),
-        ]
-    else:
-        pool = [
             (
                 "Sili AI 🌿: Oke, sesi kita tutup dulu ya. Makasih udah cerita 😊✨",
                 "Kapan pun kamu butuh teman di terminal, panggil aku lagi 🌿",
@@ -634,8 +624,7 @@ def _goodbye_lines(persona: str, interrupted: bool) -> list[str]:
             ),
         ]
 
-    chosen = random.choice(pool)
-    return list(chosen)
+    return list(random.choice(pool))
 
 def print_goodbye(persona: str, interrupted: bool) -> None:
     lines = _goodbye_lines(persona, interrupted)
