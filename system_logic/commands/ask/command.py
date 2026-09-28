@@ -51,12 +51,11 @@ import re
 from system_logic.core.routing import backend_mode, route_info
 from system_logic.core.memory import mem_context_text, save_memory
 from system_logic.core.last_error import record_last_error
+from system_logic.core.utils import translate_api_error
 
 from system_logic.terminal.ansi import (
     ChatSpinner,
     Spinner,
-    alt_screen_enter,
-    alt_screen_exit,
     cursor_hide,
     cursor_show,
     flush_stdin,
@@ -318,12 +317,12 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
             messages = _build_messages(prompt_api_oneshot(), mem_ctx, text)
             flush_stdin()
             try:
-                with Spinner("Sili Pinter 💍 lagi nyusun jawaban..."):
-                    ans = gemini_generate(
-                        cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
-                    )
+                stream_it = gemini_generate_stream(
+                    cfg, messages, timeout=60, max_output_tokens=api_tokens_oneshot()
+                )
+                label, _ = ask_ui.persona_label("api")
+                ans = ask_ui.print_chat_turn_stream(label, "api", stream_it, plain)
                 flush_stdin()
-                _render_oneshot(cfg, user_text=text, backend="api", answer=ans, plain=plain)
                 return 0
             except KeyboardInterrupt:
                 record_last_error(
@@ -349,16 +348,12 @@ def _oneshot(cfg: dict[str, Any], text: str, plain: bool = False) -> int:
         host  = ollama_host(cfg)
         model = local_model_for(cfg, "ask") or "llama3.1:8b"
         tok   = local_tokens_for_ask(text)
-        with Spinner("Sili AI 🌿 lagi nyusun jawaban..."):
-            ans = ollama_chat(host, model, messages, timeout=220, num_predict=tok)
-        flush_stdin()
-        _render_oneshot(
-            cfg,
-            user_text=text,
-            backend="local",
-            answer=_sanitize_paragraph(ans),
-            plain=plain,
+        stream_it = ollama_chat_stream(
+            host, model, messages, timeout=220, num_predict=tok
         )
+        label, _ = ask_ui.persona_label("local")
+        ans = ask_ui.print_chat_turn_stream(label, "local", stream_it, plain)
+        flush_stdin()
         return 0
     except KeyboardInterrupt:
         record_last_error(
@@ -416,7 +411,6 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
     persona_at_exit      = backend
     used_api_at_least_once = False
 
-    alt_screen_enter()
     cursor_hide()
     try:
         ask_ui.print_chat_header(mode, route, plain=plain)
@@ -473,7 +467,6 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                             label, backend="api", answer=answer, plain=plain
                         )
                         continue
-                        continue
                     except KeyboardInterrupt:
                         record_last_error(
                             "ask_chat", "api",
@@ -509,7 +502,7 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
                 flush_stdin()
                 history.append({"role": "assistant", "content": answer})
                 ask_ui.print_chat_turn(
-                    label, backend="local", backend_label=label, answer=answer, plain=plain
+                    label, backend="local", answer=answer, plain=plain
                 )
             except KeyboardInterrupt:
                 record_last_error(
@@ -535,7 +528,6 @@ def _chat_loop(cfg: dict[str, Any], plain: bool = False) -> int:
 
     finally:
         cursor_show()
-        alt_screen_exit()
 
     if exit_requested:
         from system_logic.terminal.ansi import print_goodbye
