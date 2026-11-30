@@ -57,8 +57,8 @@ class TestCmdUI(unittest.TestCase):
         )
         out = mock_stdout.getvalue()
         self.assertIn("Sili AI", out)
-        self.assertIn("(kosong — lihat pesan error di atas)", out)
-        self.assertIn("Risiko tidak dijelaskan.", out)
+        self.assertIn("(kosong)", out)
+        self.assertIn("Tidak ada efek samping signifikan.", out)
 
 
 if __name__ == '__main__':

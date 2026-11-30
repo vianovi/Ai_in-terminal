@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from system_logic.commands.xray.command import handle
 from system_logic.commands.xray.html_exporter import generate_html_report
@@ -108,9 +109,11 @@ class XrayExportTests(unittest.TestCase):
             self.assertIn("visual_bar", entropy_data)
 
     def test_net_scan_concurrent(self) -> None:
-        res = net.run("scan", ["127.0.0.1"], {}, {})
+        with patch.object(net, "_check_port", return_value=("tertutup_atau_terfilter", None)) as probe:
+            res = net.run("scan", ["127.0.0.1"], {}, {})
         self.assertIn(res["status"], ("ok", "warn"))
         self.assertIn("results", res["findings"])
+        self.assertTrue(probe.called)
 
     def test_osint_modules(self) -> None:
         res_ip = osint.run("ip", ["127.0.0.1"], {}, {})

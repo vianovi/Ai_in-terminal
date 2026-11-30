@@ -220,9 +220,7 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         self._stdout_patch.stop()
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.prompt_text", side_effect=KeyboardInterrupt)
@@ -235,25 +233,21 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         mock_prompt,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
         self.assertEqual(exit_code, 0)
         # Krusial: _try_save_memory tidak boleh dipanggil!
         mock_save_mem.assert_not_called()
-        # Alt screen dan cursor harus tetap dipulihkan
+        # Native scrollback: cursor tetap dipulihkan; alt-screen tidak dipakai.
         mock_show.assert_called_once()
-        mock_exit.assert_called_once()
+        mock_hide.assert_called_once()
         # print_goodbye dipanggil dengan interrupted=True
         mock_goodbye.assert_called_once_with("api", True)
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.record_last_error")
@@ -274,9 +268,7 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         mock_record,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
@@ -287,13 +279,11 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         # Krusial: _try_save_memory tidak boleh dipanggil!
         mock_save_mem.assert_not_called()
         mock_show.assert_called_once()
-        mock_exit.assert_called_once()
+        mock_hide.assert_called_once()
         mock_goodbye.assert_called_once_with("api", True)
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.record_last_error")
@@ -312,9 +302,7 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         mock_record,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
@@ -325,13 +313,11 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         # Krusial: _try_save_memory tidak boleh dipanggil!
         mock_save_mem.assert_not_called()
         mock_show.assert_called_once()
-        mock_exit.assert_called_once()
+        mock_hide.assert_called_once()
         mock_goodbye.assert_called_once_with("local", True)
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.prompt_text", side_effect=["exit"])
@@ -344,9 +330,7 @@ class TestAskChatLoopKeyboardInterrupt(unittest.TestCase):
         mock_prompt,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
@@ -366,9 +350,7 @@ class TestAskChatLoopFlows(unittest.TestCase):
         self._stdout_patch.stop()
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.ollama_chat", return_value="Jawaban local")
@@ -389,9 +371,7 @@ class TestAskChatLoopFlows(unittest.TestCase):
         mock_ollama,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
@@ -401,9 +381,7 @@ class TestAskChatLoopFlows(unittest.TestCase):
         self.assertEqual(mock_turn.call_args[1]["backend"], "local")
 
     @patch("system_logic.terminal.ansi.print_goodbye")
-    @patch("system_logic.commands.ask.command.alt_screen_exit")
     @patch("system_logic.commands.ask.command.cursor_show")
-    @patch("system_logic.commands.ask.command.alt_screen_enter")
     @patch("system_logic.commands.ask.command.cursor_hide")
     @patch("system_logic.commands.ask.command._try_save_memory")
     @patch("system_logic.commands.ask.command.ollama_chat", return_value="Jawaban fallback local")
@@ -426,9 +404,7 @@ class TestAskChatLoopFlows(unittest.TestCase):
         mock_ollama,
         mock_save_mem,
         mock_hide,
-        mock_enter,
         mock_show,
-        mock_exit,
         mock_goodbye,
     ):
         exit_code = command._chat_loop(self.cfg, plain=False)
@@ -447,8 +423,8 @@ class TestAskOneshot(unittest.TestCase):
     def tearDown(self):
         self._stdout_patch.stop()
 
-    @patch("system_logic.commands.ask.command._render_oneshot")
-    @patch("system_logic.commands.ask.command.gemini_generate", return_value="Jawaban Gemini API")
+    @patch("system_logic.commands.ask.command.ask_ui.print_chat_turn_stream", return_value="Jawaban Gemini API")
+    @patch("system_logic.commands.ask.command.gemini_generate_stream", return_value=iter(["Jawaban Gemini API"]))
     @patch("system_logic.commands.ask.command.validate_api_config", return_value=(True, "ok", ""))
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="api", mode="auto"))
     @patch("system_logic.commands.ask.command.Spinner")
@@ -456,13 +432,11 @@ class TestAskOneshot(unittest.TestCase):
         ret = command._oneshot(self.cfg, "siapa kamu?", plain=False)
         self.assertEqual(ret, 0)
         mock_gemini.assert_called_once()
-        mock_render.assert_called_once_with(
-            self.cfg, user_text="siapa kamu?", backend="api", answer="Jawaban Gemini API", plain=False
-        )
+        mock_render.assert_called_once_with("Sili Pinter", "api", mock_gemini.return_value, False)
 
     @patch("system_logic.commands.ask.command.record_last_error")
     @patch("system_logic.commands.ask.command.print_brief_error")
-    @patch("system_logic.commands.ask.command.gemini_generate", side_effect=KeyboardInterrupt)
+    @patch("system_logic.commands.ask.command.gemini_generate_stream", side_effect=KeyboardInterrupt)
     @patch("system_logic.commands.ask.command.validate_api_config", return_value=(True, "ok", ""))
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="api", mode="auto"))
     @patch("system_logic.commands.ask.command.Spinner")
@@ -476,9 +450,9 @@ class TestAskOneshot(unittest.TestCase):
         )
         mock_brief.assert_called_once_with("Dibatalkan")
 
-    @patch("system_logic.commands.ask.command._render_oneshot")
-    @patch("system_logic.commands.ask.command.ollama_chat", return_value="Jawaban Ollama Fallback")
-    @patch("system_logic.commands.ask.command.gemini_generate", side_effect=Exception("API down"))
+    @patch("system_logic.commands.ask.command.ask_ui.print_chat_turn_stream", return_value="Jawaban Ollama Fallback")
+    @patch("system_logic.commands.ask.command.ollama_chat_stream", return_value=iter(["Jawaban Ollama Fallback"]))
+    @patch("system_logic.commands.ask.command.gemini_generate_stream", side_effect=Exception("API down"))
     @patch("system_logic.commands.ask.command.validate_api_config", return_value=(True, "ok", ""))
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="api", mode="auto"))
     @patch("system_logic.commands.ask.command.Spinner")
@@ -489,25 +463,21 @@ class TestAskOneshot(unittest.TestCase):
         self.assertEqual(ret, 0)
         mock_gemini.assert_called_once()
         mock_ollama.assert_called_once()
-        mock_render.assert_called_once_with(
-            self.cfg, user_text="pertanyaan user", backend="local", answer="Jawaban Ollama Fallback", plain=False
-        )
+        mock_render.assert_called_once_with("Sili AI", "local", mock_ollama.return_value, False)
 
-    @patch("system_logic.commands.ask.command._render_oneshot")
-    @patch("system_logic.commands.ask.command.ollama_chat", return_value="Jawaban Ollama Local")
+    @patch("system_logic.commands.ask.command.ask_ui.print_chat_turn_stream", return_value="Jawaban Ollama Local")
+    @patch("system_logic.commands.ask.command.ollama_chat_stream", return_value=iter(["Jawaban Ollama Local"]))
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="local", mode="local"))
     @patch("system_logic.commands.ask.command.Spinner")
     def test_oneshot_local_success(self, mock_spinner, mock_route, mock_ollama, mock_render):
         ret = command._oneshot(self.cfg, "halo local", plain=True)
         self.assertEqual(ret, 0)
         mock_ollama.assert_called_once()
-        mock_render.assert_called_once_with(
-            self.cfg, user_text="halo local", backend="local", answer="Jawaban Ollama Local", plain=True
-        )
+        mock_render.assert_called_once_with("Sili AI", "local", mock_ollama.return_value, True)
 
     @patch("system_logic.commands.ask.command.record_last_error")
     @patch("system_logic.commands.ask.command.print_brief_error")
-    @patch("system_logic.commands.ask.command.ollama_chat", side_effect=KeyboardInterrupt)
+    @patch("system_logic.commands.ask.command.ollama_chat_stream", side_effect=KeyboardInterrupt)
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="local", mode="local"))
     @patch("system_logic.commands.ask.command.Spinner")
     def test_oneshot_local_keyboard_interrupt(
@@ -522,7 +492,7 @@ class TestAskOneshot(unittest.TestCase):
 
     @patch("system_logic.commands.ask.command.record_last_error")
     @patch("system_logic.commands.ask.command.print_brief_error")
-    @patch("system_logic.commands.ask.command.ollama_chat", side_effect=Exception("Ollama down"))
+    @patch("system_logic.commands.ask.command.ollama_chat_stream", side_effect=Exception("Ollama down"))
     @patch("system_logic.commands.ask.command.route_info", return_value=RouteInfo(backend="local", mode="local"))
     @patch("system_logic.commands.ask.command.Spinner")
     def test_oneshot_local_error(

@@ -1,0 +1,10 @@
+# Catatan pemulihan
+
+- 2026-11-30: working tree awal bersih; branch `refactor/architecture-baseline-20261130` dibuat dari `feature/xray-framework` pada `68f8cd3337dc76ad09e25d317c780f18480d87ee`; branch asal adalah checkpoint yang tidak dimodifikasi.
+- Audit statis AST + index codebase (4350 nodes; 11367 edges; 1 HTML parse parsial; cakupan bukan jaminan lengkap), inspeksi dispatcher/registrasi dinamis/path persisten; tidak mengeksekusi perintah destruktif.
+- Baseline: pytest 16 gagal/307 lulus, compileall lulus, mypy 5 error, tiga smoke help diukur. Tidak menambah tes karakterisasi karena scope perilaku belum dipilih dan tes penuh belum hijau.
+- Hanya file rencana, manifest, dan log di direktori ini ditambahkan. Tidak ada source aplikasi diubah, tidak ada commit. Tunggu persetujuan kandidat dan penyelesaian blocker baseline sebelum batch berikutnya.
+- 2026-11-30: pengguna menyetujui *investigasi* baseline dan eksplorasi kandidat dokumentasi, tetapi belum menyetujui edit source. Rinci 16 gagal pada empat test file, lima error mypy dalam tiga source file, serta asal kontak Ollama dari mock usang; diverifikasi alur stream dengan mock in-memory tanpa jaringan. Catatan `baseline-investigation.md` dan `structure-proposal.md` ditambahkan. Batch implementasi tetap menunggu persetujuan; checkpoint dan branch asal tetap utuh. Log `/tmp/` bersifat sementara, ringkasan root cause disalin ke dokumen ini agar lintas sesi.
+- 2026-11-30: persetujuan batch dokumentasi, remediasi baseline dan refaktor diperoleh. Menambah `AGENTS.md`, `ARCHITECTURE.md`; perbaiki tuple key Gemini, import error formatter CMD, dan penamaan loop model; selaraskan test chat scrollback/oneshot streaming dan teks UI CMD menurut commit `27f658c`, `2cd3b4a`. Fixture pytest melarang koneksi socket/DNS nyata; test scan XRAY memakai mock probe; test Gemini streaming menggunakan response in-memory. Verifikasi `python -m pytest -q --disable-warnings`: 325 pass/6 subtests/2 warning; mypy 0; compileall 0; tiga output help dan exit code identik. Kegagalan perintah langsung `pytest` tanpa `python -m` adalah environment `sys.path`, bukan source.
+
+

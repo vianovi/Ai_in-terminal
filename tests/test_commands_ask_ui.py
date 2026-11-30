@@ -45,23 +45,21 @@ class TestAskUI(unittest.TestCase):
         self.assertIn("💍", out)
         self.assertIn("Jawaban bergaya", out)
 
-    @patch("system_logic.commands.ask.ui.clear_screen")
     @patch("sys.stdout", new_callable=io.StringIO)
-    def test_print_chat_header_non_plain_calls_clear_screen(self, mock_stdout, mock_clear_screen):
-        """Verifikasi bahwa clear_screen dipanggil di print_chat_header saat non-plain."""
+    def test_print_chat_header_non_plain_preserves_scrollback(self, mock_stdout):
+        """Header tidak membersihkan riwayat terminal saat memakai native scrollback."""
         ui.print_chat_header("auto", "AUTO • gemini-1.5-flash", plain=False)
-        mock_clear_screen.assert_called_once()
         out = mock_stdout.getvalue()
         self.assertIn("CHAT", out)
         self.assertIn("gemini-1.5-flash", out)
+        self.assertNotIn("\x1b[2J", out)
 
-    @patch("system_logic.commands.ask.ui.clear_screen")
     @patch("sys.stdout", new_callable=io.StringIO)
-    def test_print_chat_header_plain(self, mock_stdout, mock_clear_screen):
-        """Saat plain=True, header ringkas dicetak dan clear_screen tetap dipanggil."""
+    def test_print_chat_header_plain(self, mock_stdout):
+        """Mode plain mencetak header tanpa membersihkan scrollback."""
         ui.print_chat_header("auto", "AUTO • gemini-1.5-flash", plain=True)
-        mock_clear_screen.assert_called_once()
         self.assertIn("SILI CHAT • AUTO • gemini-1.5-flash", mock_stdout.getvalue())
+        self.assertNotIn("\x1b[2J", mock_stdout.getvalue())
 
     @patch("sys.stdout", new_callable=io.StringIO)
     def test_print_generated_block_header(self, mock_stdout):

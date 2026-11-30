@@ -177,8 +177,8 @@ import json
 import urllib.request
 
 def generate_stream(cfg: dict[str, Any], messages: list[dict[str, Any]], timeout: int, max_output_tokens: int) -> Iterator[str]:
-    ok, _, key = gemini_key(cfg)
-    if not ok: raise ValueError(key)
+    key, env_name = gemini_key(cfg)
+    if not key: raise ValueError(f"Env '{env_name}' kosong di proses yang menjalankan ai-term.")
     model = gemini_model_id(cfg)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={key}"
     payload = build_payload(messages, max_output_tokens, None)

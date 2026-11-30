@@ -27,11 +27,11 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     try:
         api_found = gemini_list(cfg, timeout=8)
         if api_found:
-            for m in api_found:
-                name = m.get("name", "").replace("models/", "")
+            for model in api_found:
+                name = model.get("name", "").replace("models/", "")
                 # Hanya tampilkan model utama yang relevan untuk memperpendek list
                 if "gemini" in name.lower() and "vision" not in name.lower():
-                    print(f"  • {c_yellow()}{name}{c_reset()} {c_dim()}({m.get('displayName')}){c_reset()}")
+                    print(f"  • {c_yellow()}{name}{c_reset()} {c_dim()}({model.get('displayName')}){c_reset()}")
         else:
             print(f"  {c_dim()}Gagal memuat daftar model API (Kunci API mungkin belum diset).{c_reset()}")
     except Exception as e:

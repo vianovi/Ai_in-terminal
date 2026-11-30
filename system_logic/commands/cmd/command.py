@@ -52,6 +52,7 @@ from system_logic.core.memory import mem_context_text
 from system_logic.core.last_error import record_last_error
 from system_logic.core.safety import evaluate_command, SafetyPolicy
 from system_logic.core.exec import run_shell_command
+from system_logic.core.utils import translate_api_error
 
 from system_logic.terminal.ansi import (
     Spinner,
