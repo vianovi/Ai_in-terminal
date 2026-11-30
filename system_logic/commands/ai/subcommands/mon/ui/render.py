@@ -26,7 +26,7 @@ import time
 from typing import Any, Optional, List, Dict, Any
 
 from system_logic.terminal import ansi
-from ..collectors.network import collect_network_stats
+from ..collectors.network import collect_network_stats, detect_primary_interface
 
 # Regex ANSI untuk hitung visible length
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -249,19 +249,30 @@ class NetSpeedTracker:
     """
 
     def __init__(self, iface: Optional[str] = None) -> None:
-        self.iface      = iface
+        self._auto_iface = iface is None
+        self.iface      = iface or detect_primary_interface()
         self.rx         = 0.0   # bytes/sec received
         self.tx         = 0.0   # bytes/sec sent
         self._prev:     Optional[Dict[str, int]] = None
         self._prev_time = time.time()
+        self._iface_checked_at = self._prev_time
 
     def update(self) -> None:
         """Baca network stats terbaru dan hitung speed."""
+        now = time.time()
+        if self._auto_iface and now - self._iface_checked_at >= 5.0:
+            detected = detect_primary_interface()
+            if detected != self.iface:
+                self.iface = detected
+                self._prev = None
+                self.rx = self.tx = 0.0
+            self._iface_checked_at = now
+
         stats = collect_network_stats(iface=self.iface)
         if not stats.get("ok"):
             return
 
-        curr_time = time.time()
+        curr_time = now
         dt        = curr_time - self._prev_time
         if dt <= 0:
             return

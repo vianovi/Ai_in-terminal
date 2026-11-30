@@ -54,6 +54,10 @@ def run_battery_report(args: List[str]) -> int:
     pr  = PowerReader()
     cap = pr.read_capacity_health()
     live = pr.read()
+    # RAPL needs two cumulative-energy samples to calculate watts.
+    if live.get("package_power_w") is None:
+        time.sleep(0.1)
+        live = pr.read()
 
     if not cap.get("ok") and not live.get("ok"):
         print("Sensor baterai tidak ditemukan.")
@@ -114,10 +118,26 @@ def run_battery_report(args: List[str]) -> int:
         v    = live.get("volt_str")
         a    = live.get("amp_str")
         pct_txt = f"{pct}%" if isinstance(pct, int) else "?"
+        ac_online = live.get("ac_online")
+        adapter_txt = "ONLINE" if ac_online is True else "OFFLINE" if ac_online is False else "N/A"
 
         print(f"\n  {ansi.c_bold()}[ LIVE POWER ]{ansi.c_reset()}")
-        print(f"  Level         : {pct_txt}   Status: {st}")
-        print(f"  Flow          : {ansi.c_yellow()}{w}{ansi.c_reset()} @ {v} | {a}")
+        print(f"  Level         : {pct_txt}   Adapter: {adapter_txt}   Status: {st}")
+        direction = str(live.get("battery_direction") or "unknown")
+        direction_label = {
+            "in": "Battery input",
+            "out": "Battery output",
+            "hold": "Battery hold",
+        }.get(direction, "Battery flow")
+        direction_w = live.get("battery_direction_str") or "N/A"
+        print(f"  {direction_label:<15}: {ansi.c_yellow()}{direction_w}{ansi.c_reset()} @ {v} | {a}")
+        print(f"  Battery flow  : {ansi.c_dim()}{w}{ansi.c_reset()}")
+        pkg = live.get("package_power_str") or "N/A"
+        if live.get("package_power_status") == "permission_denied_or_unreadable":
+            pkg = "N/A (run as root)"
+        elif live.get("package_power_status") == "sampling":
+            pkg = "N/A (sampling)"
+        print(f"  CPU package   : {ansi.c_cyan()}{pkg}{ansi.c_reset()}")
 
     return 0
 
@@ -448,7 +468,8 @@ def run_net_live_dashboard(args: List[str]) -> int:
                 out.append(tgt)
                 out.append(
                     f"{ansi.c_bold()}CONFIG{ansi.c_reset()}  "
-                    f"interval: {interval}s    window: {window} samples"
+                    f"interval: {interval}s    window: {window} samples    "
+                    f"iface: {ns.iface or 'all'}"
                 )
                 out.append(sep)
 
@@ -477,7 +498,7 @@ def run_net_live_dashboard(args: List[str]) -> int:
                         f"{ansi.c_dim()}Quality: {qual}%{ansi.c_reset()}" if qual else ""
                     )
                     lnk = (
-                        f"{ansi.c_bold()}Link{ansi.c_reset()}    "
+                        f"{ansi.c_bold()}Link PHY{ansi.c_reset()} "
                         f"TX {ansi.c_green()}{tx_r}{ansi.c_reset()}  "
                         f"RX {ansi.c_green()}{rx_r}{ansi.c_reset()}"
                     )
@@ -491,9 +512,9 @@ def run_net_live_dashboard(args: List[str]) -> int:
                         if beacon is not None and beacon >= 0 else ""
                     )
                     trf = (
-                        f"{ansi.c_bold()}Traffic{ansi.c_reset()} "
-                        f"↓ {ansi.c_cyan()}{rx_bps}{ansi.c_reset()}    "
-                        f"↑ {ansi.c_yellow()}{tx_bps}{ansi.c_reset()}"
+                        f"{ansi.c_bold()}Traffic[{ns.iface or 'all'}]{ansi.c_reset()} "
+                        f"↓ DL {ansi.c_cyan()}{rx_bps}{ansi.c_reset()}    "
+                        f"↑ UL {ansi.c_yellow()}{tx_bps}{ansi.c_reset()}"
                     )
                     out.append(align_columns(trf, beacon_s, w))
                     out.append(sep)

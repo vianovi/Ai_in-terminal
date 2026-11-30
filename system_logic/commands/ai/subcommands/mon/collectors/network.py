@@ -72,6 +72,37 @@ def collect_network_stats(iface: Optional[str] = None) -> Dict[str, Any]:
         return {"ok": False, "error": str(e)}
 
 
+def detect_primary_interface() -> Optional[str]:
+    """Return the interface selected by the default internet route.
+
+    Aggregating every interface is misleading on hosts running Docker, VMs,
+    bridges, or VPN overlays because the same traffic can be counted on more
+    than one virtual link.  The default route gives us the physical/primary
+    path used for normal internet traffic.
+    """
+    rc, out = run_cmd(["ip", "route", "show", "default"], timeout=2)
+    if rc == 0:
+        for line in out.splitlines():
+            parts = line.split()
+            if "dev" in parts:
+                idx = parts.index("dev")
+                if idx + 1 < len(parts):
+                    return parts[idx + 1]
+
+    # Fallback when the iproute2 command is unavailable or has no default
+    # route yet: choose an interface that is up and not an obvious virtual
+    # or loopback device.
+    try:
+        stats = psutil.net_if_stats()
+        excluded = ("lo", "docker", "br-", "virbr", "veth", "vnet", "tailscale")
+        for name, state in stats.items():
+            if state.isup and not name.startswith(excluded):
+                return name
+    except Exception:
+        pass
+    return None
+
+
 # ==========================================================
 # WiFi stats
 # ==========================================================

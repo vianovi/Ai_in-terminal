@@ -417,12 +417,12 @@ def _read_fan_rpm() -> Optional[int]:
     return best
 
 
-def _read_power() -> Dict[str, Any]:
+def _read_power(reader: Optional[PowerReader] = None) -> Dict[str, Any]:
     """
     Baca live power. Delegasi ke PowerReader.
     Wrapper ini dipertahankan agar kode render loop tidak perlu diubah.
     """
-    return PowerReader().read()
+    return (reader or PowerReader()).read()
 
 
 # ==========================================================
@@ -767,6 +767,7 @@ def run_live_dashboard(argv: List[str]) -> int:
     disk_io  = DiskIOSampler(disk_dev) if disk_dev else None
     ping     = PingSampler(target=target, interval=max(2.0, interval * 2.0))
     thr      = ThrottleReader()
+    power_reader = PowerReader()
     ping.start()
 
     # Sentinel — jalan bersama dashboard, tidur sampai ada yang perlu dikhawatirkan
@@ -794,6 +795,7 @@ def run_live_dashboard(argv: List[str]) -> int:
     top_mem_rows: List[str] = []
     disk_cache:   List[Dict[str, Any]] = []
     cpu_freq_str  = f"{ansi.c_dim()}N/A{ansi.c_reset()}"
+    battery_health: Dict[str, Any] = {"ok": False}
 
     input_muter = ansi.MuteInputDuringWait()
     ansi.alt_screen_enter()
@@ -833,7 +835,7 @@ def run_live_dashboard(argv: List[str]) -> int:
                 swap_total     = _swap_read_total()
                 temps          = _read_key_temps()
                 fan_rpm        = _read_fan_rpm()
-                power          = _read_power()          # → PowerReader().read()
+                power          = _read_power(power_reader)  # battery + RAPL package power
                 wifi           = WiFiReader.read()       # → collect_wifi_stats()
 
                 # Sentinel tick — kirim data dari loop, terima status
@@ -893,17 +895,19 @@ def run_live_dashboard(argv: List[str]) -> int:
                 lvl     = power.get("percent")
                 lvl_i   = int(lvl) if isinstance(lvl, int) else None
                 st_raw  = str(power.get("status_raw") or "Unknown")
-                plugged = power.get("plugged")
+                plugged = power.get("ac_online")
+                if not isinstance(plugged, bool):
+                    plugged = power.get("plugged")
                 plugged_b = bool(plugged) if isinstance(plugged, bool) else False
 
                 bat_col = ansi.c_green()
                 if plugged_b:
                     if st_raw.lower() == "full" or lvl_i == 100:
-                        st_txt = "AC (Full)";            bat_col = ansi.c_cyan()
+                        st_txt = "AC Online (Full)";       bat_col = ansi.c_cyan()
                     elif st_raw.lower() == "not charging":
-                        st_txt = "AC (Smart Cut-off)";   bat_col = ansi.c_cyan()
+                        st_txt = "AC Online (Cut-off)";   bat_col = ansi.c_cyan()
                     elif "charg" in st_raw.lower():
-                        st_txt = "AC (Charging)"
+                        st_txt = "AC Online (Charging)"
                     else:
                         st_txt = f"AC ({st_raw})"
                 else:
@@ -919,6 +923,7 @@ def run_live_dashboard(argv: List[str]) -> int:
                 # Periodic battery snapshot (SQLite)
                 if time.time() - last_snap >= SNAP_EVERY:
                     cap = read_power_capacity()
+                    battery_health = cap
                     if cap.get("ok"):
                         model  = str(cap.get("model") or "BAT")
                         health = round(float(cap["health_pct"]), 2)
@@ -1067,13 +1072,39 @@ def run_live_dashboard(argv: List[str]) -> int:
                 _ap(guard_line)
 
                 lvl_txt = f"{lvl_i}%" if isinstance(lvl_i, int) else "?"
+                pkg_power_txt = str(power.get("package_power_str") or "N/A")
+                if power.get("package_power_status") == "permission_denied_or_unreadable":
+                    pkg_power_txt = "root"
+                elif power.get("package_power_status") == "sampling":
+                    pkg_power_txt = "sampling"
+                battery_direction = str(power.get("battery_direction") or "unknown")
+                battery_label = {
+                    "in": "BAT IN",
+                    "out": "BAT OUT",
+                    "hold": "BAT HOLD",
+                }.get(battery_direction, "BAT ?")
                 _ap(
                     f"{ansi.c_bold()}POWER{ansi.c_reset()} "
                     f"{bat_col}{lvl_txt}{ansi.c_reset()} [{st_txt}]   "
-                    f"{ansi.c_yellow()}{power.get('watt_str','N/A')}{ansi.c_reset()} "
-                    f"@ {power.get('volt_str','N/A')} | {power.get('amp_str','N/A')}   "
+                    f"{battery_label} {ansi.c_yellow()}{power.get('battery_direction_str','N/A')}{ansi.c_reset()} "
+                    f"@ {power.get('volt_str','N/A')} | {power.get('amp_str','N/A')} "
+                    f"| PKG {ansi.c_cyan()}{pkg_power_txt}{ansi.c_reset()}   "
                     f"{ansi.c_dim()}{eta}{ansi.c_reset()}"
                 )
+
+                if battery_health.get("ok"):
+                    health_txt = f"{float(battery_health.get('health_pct', 0.0)):.2f}%"
+                    full_txt = (
+                        f"{float(battery_health.get('full', 0.0)):.2f}/"
+                        f"{float(battery_health.get('design', 0.0)):.2f} "
+                        f"{battery_health.get('unit', 'Wh')}"
+                    )
+                    cycles_txt = str(battery_health.get("cycle") or "?")
+                    _ap(
+                        f"{ansi.c_bold()}BATTERY{ansi.c_reset()} "
+                        f"HEALTH ~{ansi.c_green()}{health_txt}{ansi.c_reset()} "
+                        f"| CAP {full_txt} | CYC {cycles_txt}"
+                    )
 
                 _ap(sep)
 
@@ -1093,7 +1124,7 @@ def run_live_dashboard(argv: List[str]) -> int:
                 q_lbl, q_col = _net_quality(ping_avg, jit, wifi_sig if isinstance(wifi_sig,(int,float)) else None)
 
                 _ap(
-                    f"{ansi.c_bold()}NET  {ansi.c_reset()}↓{rx}  ↑{tx}   "
+                    f"{ansi.c_bold()}NET[{ns.iface or 'all'}] {ansi.c_reset()}↓{rx}  ↑{tx}   "
                     f"Quality:{q_col}{q_lbl}{ansi.c_reset()}"
                 )
 
