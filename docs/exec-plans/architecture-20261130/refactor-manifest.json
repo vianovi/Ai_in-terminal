@@ -1,5 +1,5 @@
 {
-  "status": "completed_scoped_work",
+  "status": "repository_restructure_in_progress",
   "date": "2026-11-30",
   "branch": "refactor/architecture-baseline-20261130",
   "checkpoint_commit": "68f8cd3337dc76ad09e25d317c780f18480d87ee",
@@ -35,5 +35,13 @@
   "architecture_checkpoint": "a498ddf2713902cd23aadd7960ff15ba8faa428a",
   "final_verification": "327 passed, 6 subtests; mypy 0/97 files; compileall 0; static exact import cycles 0; working tree clean before final record",
   "remaining_risks": ["Interactive ask and MON live behavior not exercised end-to-end", "API services, shell execution, and persistent-data migration not replayed", "Static cycle analysis does not cover dynamic imports"],
-  "next_action": "No additional module relocation without independent fixtures for interactive/runtime side effects"
+  "repository_checkpoint": "e5ee637bd8b79a06e688def747d3e3f28beda13a",
+  "repository_inventory": {"tracked_files": 500, "test_discovery": 327, "graphify_out": 242, "system_logic": 100, "tests": 81, "phase_reports": 27, "dev_tools": 17},
+  "repository_batches": [
+    {"id": "R1-root-scripts", "status": "verified", "mapping": ["fix_streaming.py -> dev_tools/archive/fix_streaming.py", "scratch_test_api.py -> dev_tools/archive/scratch_test_api.py"], "verification": "byte-identical; 327 collected/passed; mypy 0; compileall 0; help identical"},
+    {"id": "R2-legacy-reports", "status": "pending", "mapping": ["phase_reports/* -> docs/reports/legacy/* (conditional)"]},
+    {"id": "R3-governance", "status": "pending", "mapping": ["AGENTS.md and ARCHITECTURE.md remain at root"]}
+  ],
+  "repository_risks": ["test_less_stream.py is pytest-collected and starts less; do not move without characterization", "graphify-out and .codebase-memory contain tool-index paths and snapshots", "project_guide depends on relative JS assets"],
+  "next_action": "Commit R1, then assess and run R2 as separately verified batch"
 }

@@ -31,3 +31,15 @@ Keputusan terbaru: pengguna menyetujui implementasi dokumentasi, remediasi basel
 
 Hasil: baseline dikomit `4204f37`, pemisahan XRAY dikomit `a498ddf`; suite penuh 327 lulus, mypy dan compileall bersih, tiga help CLI identik dibanding checkpoint. Pemindahan lain ditunda karena belum ada fixture perilaku interaktif/eksternal yang cukup untuk membuktikan kesetaraan.
 
+## Ekspansi lingkup repository — 2026-12-01
+
+Checkpoint sebelum batch: `e5ee637`. Inventaris 500 file Git: 242 graphify-out (228 cache), 100 system_logic, 81 tests, 27 phase_reports, 17 dev_tools, 13 docs, 5 fish, 4 project_guide, 3 .codebase-memory, tiga skrip Python root, dan file konfigurasi/entry/archive. Direktori .agents/.aws/.codex kosong di worktree; cache ter-ignore dan workspace lokal jangan dihapus. Baseline discovery 327 test, suite 327 lulus (+6 subtests), mypy 0/97, compileall 0. `test_less_stream.py::test_pager` ternyata ter-collect: **jangan pindah/abaikan**, memanggil `less`/subprocess saat test. `project_guide/index.html` memakai path relatif `update_checkpoints/*.js`, perlu tetap bersama; graphify-out manifest mengikat path dan graphify-out/.graphify_root serta .codebase-memory adalah artefak tooling, tidak dipindah tanpa regenerasi/konfirmasi.
+
+Batch R1 (aman, prioritas): `fix_streaming.py` → `dev_tools/archive/fix_streaming.py`, `scratch_test_api.py` → `dev_tools/archive/scratch_test_api.py` dengan byte sama, tanpa menjalankan skrip (yang pertama mengubah source, yang kedua menghubungi API). Ada snapshot path lama di graphify-out/manifest.json yang historis; jangan mengedit artefak itu. Verifikasi tidak ada import atau CLI binding aktif, test discovery tetap 327, suite/mypy/compileall/smoke tiga bantuan identik, check diff.
+
+Batch R2 (sesudah R1): konsolidasikan `phase_reports/*` → `docs/reports/legacy/*` hanya jika semua referensi tekstual dan tautan diperbarui tanpa menyentuh aset HTML/JS; konten laporan byte-identik; pembuktian old/new mapping + pemeriksaan tautan. Alternatif jika referensi luar repo tidak dapat disangkal: pertahankan `phase_reports/` dan klasifikasi saja; utamakan fungsi, bukan kosmetik.
+
+Batch R3 (governance): perbarui `AGENTS.md`, `ARCHITECTURE.md` dengan penempatan dan pembatasan yang telah terukur; tambahkan cek struktur minimal yang hanya menguji lokasi hasil relokasi yang pasti, bukan asumsi semua script lama aman. Periksa konfigurasi pytest dan .gitignore; jangan mengabaikan tracked artifacts hanya demi angka. File aplikasi, registry dinamis, fish wrapper, path persisten, archive ZIP, dan graph tooling dipertahankan bila tidak ada manfaat terukur dari pemindahan.
+
+Selesai saat setiap batch lolos gate (test discovery, suite, mypy, compileall, smoke) lalu commit terpisah. Hentikan/rollback hanya batch gagal; tidak pernah reset seluruh worktree.
+
