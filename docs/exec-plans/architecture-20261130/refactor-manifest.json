@@ -1,5 +1,5 @@
 {
-  "status": "final_migration_verified",
+  "status": "completed",
   "date": "2026-11-30",
   "branch": "refactor/architecture-baseline-20261130",
   "checkpoint_commit": "68f8cd3337dc76ad09e25d317c780f18480d87ee",
@@ -18,9 +18,9 @@
   },
   "chunks": [
     {"id": "documentation", "status": "completed", "old_to_new": "no file moves"},
-    {"id": "ask_seam", "status": "blocked_baseline", "old_to_new": "identity"},
+    {"id": "ask_seam", "status": "deferred_non_blocking", "old_to_new": "identity"},
     {"id": "xray_seam", "status": "completed", "old_to_new": "command.py options/export functions -> export.py; command.py re-exports", "verification": "327 passed; mypy 0; compileall 0; three help outputs/exit codes identical to 4204f37"},
-    {"id": "mon_seam", "status": "blocked_fixture", "old_to_new": "identity"}
+    {"id": "mon_seam", "status": "deferred_non_blocking", "old_to_new": "identity"}
   ],
   "investigation": {
     "baseline_report": "docs/exec-plans/architecture-20261130/baseline-investigation.md",
@@ -50,5 +50,7 @@
   "index_refresh": {"codebase_memory": "succeeded; 7943 nodes/15138 edges; HTML parse partial", "graphify": "update --no-cluster; 2058 nodes/4804 edges; 3 JSON without nodes; prior graph backed up in graphify-out/2026-12-01"},
   "continuation_final_commit": "ad65e8019aaa6278cd15c086d7a2fe189aa15233",
   "final_gate": "329 collected/passed, 6 subtests; mypy 0/97; compileall 0; Git worktree clean after P3; three CLI help outputs/exit codes identical at each relocation gate",
-  "next_action": "Completed scoped migrations. Runtime API, interactive terminal, and persistent migration paths remain unverified. Regenerate indexes after future source changes."
+  "accepted_architecture_baseline": "3e14c27d3359c79908cbab7bdb4e99fad8796b6b",
+  "non_blocking_technical_debt": ["End-to-end replay for API, interactive terminal, shell execution and persistent-data migration is unavailable", "HTML index parsing is partial; Graphify reported three JSON files without nodes", "Graphify root pointer is host-specific; refresh indexes after future source changes"],
+  "next_action": "Task closed; future work is tracked as non-blocking technical debt"
 }

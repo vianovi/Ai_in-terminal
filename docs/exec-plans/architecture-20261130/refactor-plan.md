@@ -1,6 +1,6 @@
 # Rencana audit arsitektur — 2026-11-30
 
-Status: MENUNGGU PERSETUJUAN; source aplikasi belum diubah. Branch: `refactor/architecture-baseline-20261130`; checkpoint Git: `68f8cd3337dc76ad09e25d317c780f18480d87ee` pada branch asal `feature/xray-framework`. Working tree sebelum audit bersih; tidak ada commit/stash baru.
+Status: SELESAI. Catatan di bawah mempertahankan keadaan historis saat perencanaan. Baseline arsitektur yang diterima: `3e14c27d3359c79908cbab7bdb4e99fad8796b6b`; checkpoint awal: `68f8cd3337dc76ad09e25d317c780f18480d87ee`.
 
 ## Peta sistem dan kontrak
 
@@ -42,4 +42,8 @@ Batch R2 (sesudah R1): konsolidasikan `phase_reports/*` → `docs/reports/legacy
 Batch R3 (governance): perbarui `AGENTS.md`, `ARCHITECTURE.md` dengan penempatan dan pembatasan yang telah terukur; tambahkan cek struktur minimal yang hanya menguji lokasi hasil relokasi yang pasti, bukan asumsi semua script lama aman. Periksa konfigurasi pytest dan .gitignore; jangan mengabaikan tracked artifacts hanya demi angka. File aplikasi, registry dinamis, fish wrapper, path persisten, archive ZIP, dan graph tooling dipertahankan bila tidak ada manfaat terukur dari pemindahan.
 
 Selesai saat setiap batch lolos gate (test discovery, suite, mypy, compileall, smoke) lalu commit terpisah. Hentikan/rollback hanya batch gagal; tidak pernah reset seluruh worktree.
+
+## Penutupan
+
+Semua batch yang disetujui dan dapat diverifikasi selesai; riwayat dan hasil per batch tercatat di manifest/log. Utang teknis non-blocking: belum ada replay end-to-end untuk API, terminal interaktif, eksekusi shell, dan migrasi data persisten; indeks HTML parsial, tiga JSON Graphify tanpa node, dan pointer Graphify bersifat host-specific. Batas ini tidak menyatakan kesetaraan perilaku pada alur yang belum diuji.
 
