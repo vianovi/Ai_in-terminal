@@ -1,5 +1,5 @@
 {
-  "status": "xray_batch_verified",
+  "status": "completed_scoped_work",
   "date": "2026-11-30",
   "branch": "refactor/architecture-baseline-20261130",
   "checkpoint_commit": "68f8cd3337dc76ad09e25d317c780f18480d87ee",
@@ -32,5 +32,8 @@
   },
   "baseline_checkpoint": "4204f37c22e169ffac828dc24f77c3fd3f3681b9",
   "verified_after_remediation": {"test": "325 passed, 6 subtests; exit 0", "typecheck": "0 errors", "compile": "exit 0", "smoke": "help outputs and exit codes identical"},
-  "next_action": "Commit verified XRAY batch; evaluate further seams only with independent behavior coverage"
+  "architecture_checkpoint": "a498ddf2713902cd23aadd7960ff15ba8faa428a",
+  "final_verification": "327 passed, 6 subtests; mypy 0/97 files; compileall 0; static exact import cycles 0; working tree clean before final record",
+  "remaining_risks": ["Interactive ask and MON live behavior not exercised end-to-end", "API services, shell execution, and persistent-data migration not replayed", "Static cycle analysis does not cover dynamic imports"],
+  "next_action": "No additional module relocation without independent fixtures for interactive/runtime side effects"
 }
