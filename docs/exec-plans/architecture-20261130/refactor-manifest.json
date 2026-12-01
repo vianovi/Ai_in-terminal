@@ -46,6 +46,6 @@
   "repository_batch_commits": {"R1": "9e70fb4f71c7c440cd047bca90dda04f1156d85d", "R2": "a4125da37939f6345692613e5d85989d92bd2c71", "R3": "f414fa7a31b588ea1e0264a363a1f6c16c51ebb4"},
   "repository_remaining_risks": ["test_less_stream.py is pytest-collected and invokes less; relocation/exclusion changes test contract", "project_guide/index.html depends on relative update_checkpoints scripts", "graphify-out/ and .codebase-memory/ contain indexed snapshots with old file paths and tracked cache", "dev_tools/archive/ contains untrusted one-shot source-modifying and API scripts", "docs/xray/ and docs/ai-docs/xray/ have distinct historical/implementation contexts"],
   "continuation_checkpoint": "dfd793b1be091bc07c18ca53679a237f412f11d6",
-  "continuation_batches": [{"id": "P1-pager", "status": "verified", "mapping": "test_less_stream.py -> tests/test_less_stream.py", "tests": "328 collected/passed; subprocess mocked; mypy/compileall OK"}, {"id": "P2-guide", "status": "pending"}, {"id": "P3-index-governance", "status": "pending"}],
-  "next_action": "Commit P1; migrate guide assets as unit; assess index regeneration"
+  "continuation_batches": [{"id": "P1-pager", "status": "verified", "commit": "7a88331fcb145c914cdf7be11b58eb43e8e02f50", "mapping": "test_less_stream.py -> tests/test_less_stream.py", "tests": "328 collected/passed; subprocess mocked; mypy/compileall OK"}, {"id": "P2-guide", "status": "verified", "mapping": "project_guide/* -> docs/guide/*", "tests": "328 collected/passed; 3 relative JS valid; mypy/compileall/smoke OK"}, {"id": "P3-index-governance", "status": "pending"}],
+  "next_action": "Commit P2; refresh indexes via provider tools and finalize governance"
 }
