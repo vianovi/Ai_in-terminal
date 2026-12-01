@@ -39,9 +39,9 @@
   "repository_inventory": {"tracked_files": 500, "test_discovery": 327, "graphify_out": 242, "system_logic": 100, "tests": 81, "phase_reports": 27, "dev_tools": 17},
   "repository_batches": [
     {"id": "R1-root-scripts", "status": "verified", "mapping": ["fix_streaming.py -> dev_tools/archive/fix_streaming.py", "scratch_test_api.py -> dev_tools/archive/scratch_test_api.py"], "verification": "byte-identical; 327 collected/passed; mypy 0; compileall 0; help identical"},
-    {"id": "R2-legacy-reports", "status": "pending", "mapping": ["phase_reports/* -> docs/reports/legacy/* (conditional)"]},
+    {"id": "R2-legacy-reports", "status": "verified", "mapping": ["phase_reports/* -> docs/reports/legacy/* (27 files)"], "verification": "26 byte-identical; one self-location updated; 327 collected/passed; mypy 0; compileall 0; help identical"},
     {"id": "R3-governance", "status": "pending", "mapping": ["AGENTS.md and ARCHITECTURE.md remain at root"]}
   ],
   "repository_risks": ["test_less_stream.py is pytest-collected and starts less; do not move without characterization", "graphify-out and .codebase-memory contain tool-index paths and snapshots", "project_guide depends on relative JS assets"],
-  "next_action": "Commit R1, then assess and run R2 as separately verified batch"
+  "next_action": "Commit R2, then run R3 governance and final independent regression"
 }

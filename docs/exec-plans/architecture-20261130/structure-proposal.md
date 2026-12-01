@@ -51,3 +51,5 @@ C. Pindahkan `phase_reports/`, `dev_tools/archive/`, `docs/xray/` agar tree rapi
 4. Catat hasil di manifest/log. Stop bila ada ketidaksesuaian; pulihkan hanya perubahan batch yang diketahui, jangan reset seluruh repo.
 
 Perlu persetujuan tertulis terpisah untuk batch A dan, bila diminta, remediasi baseline. Perubahan source tetap terlarang sampai ada rencana source yang rinci dan disetujui.
+
+Pembaruan 2026-12-01 (riwayat, bukan penggantian analisis awal): scope seluruh repo kini disetujui. Mapping yang terverifikasi: `fix_streaming.py` dan `scratch_test_api.py` → `dev_tools/archive/`; seluruh 27 `phase_reports/*` → `docs/reports/legacy/*`. `test_less_stream.py`, `project_guide/`, `graphify-out/`, dan `.codebase-memory/` tetap karena test discovery/asset relatif/indeks eksternal; lihat manifest untuk gate dan checkpoint.
