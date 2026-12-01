@@ -48,5 +48,7 @@
   "continuation_checkpoint": "dfd793b1be091bc07c18ca53679a237f412f11d6",
   "continuation_batches": [{"id": "P1-pager", "status": "verified", "commit": "7a88331fcb145c914cdf7be11b58eb43e8e02f50", "mapping": "test_less_stream.py -> tests/test_less_stream.py", "tests": "328 collected/passed; subprocess mocked; mypy/compileall OK"}, {"id": "P2-guide", "status": "verified", "commit": "b4ef82b8c31d51c7967db24573a416736c642312", "mapping": "project_guide/* -> docs/guide/*", "tests": "328 collected/passed; 3 relative JS valid; mypy/compileall/smoke OK"}, {"id": "P3-index-governance", "status": "verified", "mapping": "pytest.ini; root layout test; provider-generated graphify-out and .codebase-memory refresh", "tests": "329 collected/passed; mypy 0; compileall 0; graphify path migration checked"}],
   "index_refresh": {"codebase_memory": "succeeded; 7943 nodes/15138 edges; HTML parse partial", "graphify": "update --no-cluster; 2058 nodes/4804 edges; 3 JSON without nodes; prior graph backed up in graphify-out/2026-12-01"},
-  "next_action": "Commit P3, then run final independent checks; dynamic/runtime behavior beyond smoke remains unverified"
+  "continuation_final_commit": "ad65e8019aaa6278cd15c086d7a2fe189aa15233",
+  "final_gate": "329 collected/passed, 6 subtests; mypy 0/97; compileall 0; Git worktree clean after P3; three CLI help outputs/exit codes identical at each relocation gate",
+  "next_action": "Completed scoped migrations. Runtime API, interactive terminal, and persistent migration paths remain unverified. Regenerate indexes after future source changes."
 }
