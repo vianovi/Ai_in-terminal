@@ -40,8 +40,9 @@
   "repository_batches": [
     {"id": "R1-root-scripts", "status": "verified", "mapping": ["fix_streaming.py -> dev_tools/archive/fix_streaming.py", "scratch_test_api.py -> dev_tools/archive/scratch_test_api.py"], "verification": "byte-identical; 327 collected/passed; mypy 0; compileall 0; help identical"},
     {"id": "R2-legacy-reports", "status": "verified", "mapping": ["phase_reports/* -> docs/reports/legacy/* (27 files)"], "verification": "26 byte-identical; one self-location updated; 327 collected/passed; mypy 0; compileall 0; help identical"},
-    {"id": "R3-governance", "status": "pending", "mapping": ["AGENTS.md and ARCHITECTURE.md remain at root"]}
+    {"id": "R3-governance", "status": "verified", "mapping": ["AGENTS.md and ARCHITECTURE.md remain at root", "tests/test_repository_layout.py added", "graphify-out/cache/ ignored for new files only"], "verification": "328 collected/passed; mypy 0; compileall 0; help identical; links valid"}
   ],
   "repository_risks": ["test_less_stream.py is pytest-collected and starts less; do not move without characterization", "graphify-out and .codebase-memory contain tool-index paths and snapshots", "project_guide depends on relative JS assets"],
-  "next_action": "Commit R2, then run R3 governance and final independent regression"
+  "repository_batch_commits": {"R1": "9e70fb4f71c7c440cd047bca90dda04f1156d85d", "R2": "a4125da37939f6345692613e5d85989d92bd2c71", "R3": "pending_commit"},
+  "next_action": "Commit R3, independently verify final worktree, and document any deferred risks"
 }

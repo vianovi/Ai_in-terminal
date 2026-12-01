@@ -12,6 +12,7 @@ __pycache__/
 *.pyd
 .mypy_cache/
 .pytest_cache/
+/graphify-out/cache/
 .coverage
 htmlcov/
 

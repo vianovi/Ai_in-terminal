@@ -17,3 +17,11 @@
 **Path persisten:** `system_logic/core/paths.py` menetapkan `~/.config/ai-term/` untuk config, memory, last_error, run_profile, history, MON, dan ekspor XRAY; MON memakai `mon_data/history.db`, `mon_locks/history.lock`, serta migrasi `mon_history.json` lama. `run/const.py` menetapkan `run_history.json`; toolkit memakai `~/Downloads/toolkit/`. Jangan ubah lokasi/schema atau memicu migrasi dalam tes yang belum terisolasi.
 
 Bukti dan risiko: [rencana struktur](docs/exec-plans/architecture-20261130/structure-proposal.md). Tidak ada manifest dependency/CI terdeteksi; beberapa dependensi impor dan executable OS bersifat opsional. Graf statis tidak membuktikan tidak adanya referensi runtime.
+
+## Penempatan dan perubahan struktur
+
+- `system_logic/` hanya source runtime; `tests/` menampung tes/fixture dan menggunakan mock jaringan. Nama modul Python sesuai path import; registrasi dinamis dan patch string adalah kontrak.
+- `dev_tools/archive/` menyimpan skrip eksperimen/perbaikan historis, termasuk `fix_streaming.py` (mengubah source) dan `scratch_test_api.py` (memanggil API). Jangan jalankan untuk memvalidasi struktur. `test_less_stream.py` masih di root karena ter-collect dan menjalankan pager; pindah hanya setelah ada tes karakterisasi yang mengamankan subprocess.
+- `docs/reports/legacy/` menyimpan laporan fase yang bukan spesifikasi terkini; `docs/exec-plans/` menyimpan rencana, manifest, dan log yang menjadi sumber progres; `docs/xray/` dan `docs/ai-docs/xray/` masih dipisah sebagai blueprint vs catatan implementasi. Jangan gabung tanpa audit tautan.
+- `project_guide/index.html` memuat `update_checkpoints/*.js` relatif: pindahkan sebagai satu unit hanya bila tautan divalidasi. `archive/ai_logic.zip` adalah backup historis, bukan runtime. `graphify-out/` dan `.codebase-memory/` adalah snapshot tooling yang mungkin menyimpan path lama; cache terlacak tidak boleh dihapus atau ditulis ulang tanpa penilaian tool/identitas.
+- Perubahan struktur: catat mapping lama→baru, periksa referensi path/import/dynamic registration, lalu bandingkan jumlah tes ditemukan, hasil suite, `mypy`, `compileall`, bantuan CLI dan status Git sebelum commit. Pertahankan data di home pengguna; jangan mengubah `core/paths.py` demi merapikan repo.
