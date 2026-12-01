@@ -1,5 +1,5 @@
 {
-  "status": "baseline_verified_refactor_pending",
+  "status": "xray_batch_verified",
   "date": "2026-11-30",
   "branch": "refactor/architecture-baseline-20261130",
   "checkpoint_commit": "68f8cd3337dc76ad09e25d317c780f18480d87ee",
@@ -17,9 +17,9 @@
     "logs": ["/tmp/ai-term-architecture-pytest-full.log", "/tmp/ai-term-architecture-mypy-baseline.log"]
   },
   "chunks": [
-    {"id": "documentation", "status": "pending_approval", "old_to_new": "no file moves"},
+    {"id": "documentation", "status": "completed", "old_to_new": "no file moves"},
     {"id": "ask_seam", "status": "blocked_baseline", "old_to_new": "identity"},
-    {"id": "xray_seam", "status": "blocked_baseline", "old_to_new": "identity"},
+    {"id": "xray_seam", "status": "completed", "old_to_new": "command.py options/export functions -> export.py; command.py re-exports", "verification": "327 passed; mypy 0; compileall 0; three help outputs/exit codes identical to 4204f37"},
     {"id": "mon_seam", "status": "blocked_fixture", "old_to_new": "identity"}
   ],
   "investigation": {
@@ -30,7 +30,7 @@
     "candidate_selected": "documentation",
     "source_code_modified": true
   },
-  "baseline_checkpoint": "pending_commit",
+  "baseline_checkpoint": "4204f37c22e169ffac828dc24f77c3fd3f3681b9",
   "verified_after_remediation": {"test": "325 passed, 6 subtests; exit 0", "typecheck": "0 errors", "compile": "exit 0", "smoke": "help outputs and exit codes identical"},
-  "next_action": "Commit baseline checkpoint, then execute one scoped architecture batch and reverify"
+  "next_action": "Commit verified XRAY batch; evaluate further seams only with independent behavior coverage"
 }
