@@ -1,6 +1,7 @@
 """Jaga lokasi skrip arsip dan dokumen yang memiliki referensi relatif."""
 from pathlib import Path
 import re
+import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,3 +20,9 @@ def test_historical_files_stay_in_their_documented_locations():
     scripts = re.findall(r'<script src="([^"]+\.js)"', guide.read_text())
     assert len(scripts) == 3
     assert all((guide.parent / path).is_file() for path in scripts)
+
+
+def test_tracked_root_files_follow_repository_placement():
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+    allowed = {"ai-term", "AGENTS.md", "ARCHITECTURE.md", ".gitignore", "pytest.ini"}
+    assert {path for path in tracked if path and "/" not in path} <= allowed

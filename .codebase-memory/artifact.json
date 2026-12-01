@@ -1,11 +1,12 @@
 {
     "schema_version": 2,
-    "commit": "cb2c2d4ea80fb756cb0c7ded6dda5218f7692fa4",
-    "indexed_at": "2026-11-30T14:34:52Z",
+    "commit": "b4ef82b8c31d51c7967db24573a416736c642312",
+    "indexed_at": "2026-12-01T10:17:59Z",
     "project": "AI-in-terminal",
-    "nodes": 4350,
-    "edges": 11367,
-    "original_size": 38797312,
-    "compressed_size": 2123352,
-    "compression_level": 9
+    "nodes": 7943,
+    "edges": 15138,
+    "original_size": 74448896,
+    "compressed_size": 2424070,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
 }
