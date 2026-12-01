@@ -7,4 +7,4 @@
 - Jangan memindahkan modul secara mekanis tanpa memeriksa import dinamis `ai`/`xray`, string patch test, fish functions, dan file data lama.
 - Pisahkan perbaikan bug baseline dari refaktor struktural. Setelah setiap batch, jalankan suite penuh, typecheck, compileall, dan smoke help; pertahankan UX dan exit code.
 - Penempatan: aplikasi di `system_logic/`, unit test dan fixture di `tests/`, skrip perawatan historis di `dev_tools/archive/`, laporan historis di `docs/reports/legacy/`, aset panduan web di `project_guide/`. Jangan jalankan skrip arsip tanpa audit karena sebagian menulis source atau memanggil API.
-- Jangan mengubah path/digests `graphify-out/` atau `.codebase-memory/` secara mekanis; cache Git-tracked tetap terlacak walaupun diabaikan untuk file baru. `test_less_stream.py` sengaja tetap di root sampai proses pager diisolasi tanpa mengurangi test discovery.
+- Jangan mengubah path/digests `graphify-out/` atau `.codebase-memory/` secara mekanis; cache Git-tracked tetap terlacak walaupun diabaikan untuk file baru. Tes pager di `tests/test_less_stream.py` memakai proses palsu agar discovery tetap dan tidak membuka terminal interaktif.
