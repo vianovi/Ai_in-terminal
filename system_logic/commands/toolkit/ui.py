@@ -1,25 +1,21 @@
 from __future__ import annotations
 
-import sys
 from typing import Any
 from system_logic.terminal.ansi import print_brief_error, print_info
 
 
 def _prog_name() -> str:
-    try:
-        return sys.argv[0] or "./ai-term"
-    except Exception:
-        return "./ai-term"
+    return "toolkit"
 
 
 def print_help() -> None:
     prog = _prog_name()
-    print_info("ai-term toolkit - Media, Dokumen, dan Utilitas")
+    print_info("toolkit - Media, Dokumen, dan Utilitas")
     print("\nPenggunaan:")
-    print(f"  {prog} toolkit download <url> [--out <path>]")
-    print(f"  {prog} toolkit convert")
-    print(f"  {prog} toolkit media [--yt] [url]")
-    print(f"  {prog} toolkit help")
+    print(f"  {prog} download <url> [--out <path>]")
+    print(f"  {prog} convert")
+    print(f"  {prog} media [--yt] [url]")
+    print(f"  {prog} --help")
     print("\nSubcommand:")
     print("  download  Mengunduh file dari URL dengan progress bar, resume support, & auto filename/extension.")
     print("  convert   Gambar→PDF, merge/split PDF, OCR lokal, dan PDF→Word.")
@@ -33,9 +29,9 @@ def print_help() -> None:
 
 def print_download_help() -> None:
     prog = _prog_name()
-    print_info("ai-term toolkit download - Mengunduh File dari URL")
+    print_info("toolkit download - Mengunduh File dari URL")
     print("\nPenggunaan:")
-    print(f"  {prog} toolkit download <url> [--out <path>]")
+    print(f"  {prog} download <url> [--out <path>]")
     print("\nFitur:")
     print("  - Progress bar & indikator persentase, kecepatan (MB/s), serta estimasi sisa waktu (ETA).")
     print("  - Menikmati Resume Download (Range Request) jika koneksi terputus dan file parsial ada.")
@@ -45,9 +41,9 @@ def print_download_help() -> None:
 
 def print_inspect_help() -> None:
     prog = _prog_name()
-    print_info("ai-term toolkit inspect - Memeriksa URL & Sertifikat SSL")
+    print_info("toolkit inspect - Memeriksa URL & Sertifikat SSL")
     print("\nPenggunaan:")
-    print(f"  {prog} toolkit inspect <url>")
+    print(f"  {prog} inspect <url>")
     print("\nFitur:")
     print("  - Menampilkan HTTP Response Code & Status Text.")
     print("  - Memeriksa Content-Type & Content-Length (ukuran file).")
@@ -57,9 +53,9 @@ def print_inspect_help() -> None:
 
 def print_speedtest_help() -> None:
     prog = _prog_name()
-    print_info("ai-term toolkit speedtest - Uji Kecepatan Koneksi & Latensi")
+    print_info("toolkit speedtest - Uji Kecepatan Koneksi & Latensi")
     print("\nPenggunaan:")
-    print(f"  {prog} toolkit speedtest")
+    print(f"  {prog} speedtest")
     print("\nFitur:")
     print("  - Mengukur RTT Ping / Latensi ke target CDN publik (Cloudflare & Google).")
     print("  - Mengukur Kecepatan Download singkat (Mbps / MB/s).")

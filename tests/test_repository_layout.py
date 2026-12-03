@@ -24,5 +24,12 @@ def test_historical_files_stay_in_their_documented_locations():
 
 def test_tracked_root_files_follow_repository_placement():
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
-    allowed = {"ai-term", "AGENTS.md", "ARCHITECTURE.md", ".gitignore", "pytest.ini"}
+    allowed = {
+        "ai-term",
+        "AGENTS.md",
+        "ARCHITECTURE.md",
+        ".gitignore",
+        "pytest.ini",
+        "requirements-toolkit.txt",
+    }
     assert {path for path in tracked if path and "/" not in path} <= allowed
