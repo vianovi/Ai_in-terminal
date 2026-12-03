@@ -9,7 +9,7 @@
 | `system_logic/terminal/` | ANSI, input dan output terminal. |
 | `system_logic/commands/ask/`, `cmd/` | Tanya jawab dan usulan perintah; memakai routing/backend, UI, memori, dan catatan error. `cmd` memeriksa keamanan sebelum eksekusi. |
 | `system_logic/commands/ai/subcommands/` | `registry.py` mengimpor `run`, `help`, `status`, `models`, `mon`, `gitx` saat import pertama; `ghx` dapat tidak ada. `mon` meliputi dashboard, collectors, sentinel, penyimpanan. |
-| `system_logic/commands/toolkit/` | Unduhan, inspeksi URL, speed test. |
+| `system_logic/commands/toolkit/` | Unduhan langsung, media yt-dlp, konversi gambar/PDF lokal, OCR, dan utilitas lama. |
 | `system_logic/commands/xray/` | `command.py:MODULES` memetakan empat nama publik ke string modul (`osint`, `steg`, `file_forensics`, `net`); import terjadi saat command dipanggil. Hasil dinormalisasi/dicetak sebelum AI atau ekspor opsional. `export.py` mengelola opsi, format, dan path ekspor; `command.py` tetap mengekspor nama-nama sebelumnya. |
 
 **Kontrak implisit:** urutan import/registrasi, nama modul pada string import, target mock di `tests/`, opsi dan exit code CLI, serta efek terminal tidak boleh berubah tanpa tes perilaku. `ask` oneshot menggunakan streaming; chat memakai native scrollback, bukan alt-screen/clear-screen. Lihat [catatan XRAY](docs/ai-docs/xray/README.md).

@@ -168,6 +168,7 @@ class TestGenerateWrappers(unittest.TestCase):
     @patch("system_logic.commands.cmd.command.gemini_generate")
     def test_generate_api_success(self, mock_gemini):
         mock_gemini.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Test",
             "command": "ls",
             "risk": "None"
@@ -214,6 +215,42 @@ class TestHandleExecutionFlow(unittest.TestCase):
 
     def setUp(self):
         self.cfg = {"ai": {"backend": "api"}}
+
+    @patch("system_logic.commands.cmd.command.route_info")
+    @patch("system_logic.commands.cmd.command.validate_api_config")
+    @patch("system_logic.commands.cmd.command._generate_api")
+    @patch("system_logic.commands.cmd.command.run_agent_session", return_value=0)
+    def test_api_can_route_into_agent_session(
+        self, mock_agent, mock_generate, mock_validate, mock_route
+    ):
+        mock_route.return_value = RouteInfo(backend="api", mode="api", provider="gemini")
+        mock_validate.return_value = (True, "OK", "")
+        mock_generate.return_value = json.dumps(
+            {"mode": "agent", "purpose": "Multi-step", "command": "", "risk": ""}
+        )
+
+        result = handle(["konversi", "folder", "foto", "ke", "PDF"], self.cfg)
+
+        self.assertEqual(result, 0)
+        mock_agent.assert_called_once()
+        initial_messages = mock_generate.call_args.args[1]
+        self.assertIn("toolkit.download_media", initial_messages[0]["content"])
+        initial_prompt, system_prompt, registry = mock_agent.call_args.args[:3]
+        self.assertIn("konversi folder foto ke PDF", initial_prompt)
+        self.assertIn("CAPABILITY REGISTRY", system_prompt)
+        self.assertEqual(
+            [item["name"] for item in registry.catalog()],
+            [
+                "toolkit.download_media",
+                "toolkit.images_to_pdf",
+                "toolkit.merge_pdfs",
+                "toolkit.ocr_pdf",
+                "toolkit.pdf_to_docx",
+                "toolkit.split_pdf",
+                "xray.file.entropy",
+                "xray.file.hash",
+            ],
+        )
 
     @patch("system_logic.commands.cmd.command.cmd_ui.print_help")
     def test_handle_empty_and_help(self, mock_help):
@@ -302,6 +339,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": None,
             "command": "git status",
             "risk": None,
@@ -328,6 +366,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Hapus root",
             "command": "rm -rf /",
             "risk": "Sangat berbahaya",
@@ -365,6 +404,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Reboot sistem",
             "command": "sudo reboot",
             "risk": "Sistem restart",
@@ -399,6 +439,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Reboot",
             "command": "reboot",
             "risk": "Restart",
@@ -426,6 +467,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Echo test",
             "command": "echo test",
             "risk": "",
@@ -447,6 +489,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Echo test",
             "command": "echo 'copy me'",
             "risk": "",
@@ -466,6 +509,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "List",
             "command": "ls",
             "risk": "",
@@ -484,6 +528,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "List",
             "command": "ls",
             "risk": "",
@@ -536,6 +581,7 @@ class TestHandleExecutionFlow(unittest.TestCase):
         mock_route.return_value = RouteInfo(backend="api", mode="auto", provider="gemini")
         mock_val_api.return_value = (True, "OK", "")
         mock_gen_api.return_value = json.dumps({
+            "mode": "command",
             "purpose": "Kosong",
             "command": "   ",
             "risk": "",

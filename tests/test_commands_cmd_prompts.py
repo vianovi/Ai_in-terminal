@@ -14,7 +14,10 @@ class TestCmdPrompts(unittest.TestCase):
         self.assertIn("purpose", props)
         self.assertIn("command", props)
         self.assertIn("risk", props)
-        self.assertEqual(set(schema.get("required", [])), {"purpose", "command", "risk"})
+        self.assertEqual(
+            set(schema.get("required", [])), {"mode", "purpose", "command", "risk"}
+        )
+        self.assertEqual(props["mode"]["enum"], ["command", "agent"])
 
     def test_prompt_cmd_api(self):
         pwd = "/home/user/project"
@@ -23,6 +26,8 @@ class TestCmdPrompts(unittest.TestCase):
         self.assertIn(pwd, prompt)
         self.assertIn("fish", prompt)
         self.assertIn("OUTPUT: Balas HANYA dengan JSON", prompt)
+        enriched = prompts.prompt_cmd_api(pwd, [{"name": "toolkit.convert"}])
+        self.assertIn('"name":"toolkit.convert"', enriched)
 
     def test_prompt_cmd_local(self):
         pwd = "/var/log"

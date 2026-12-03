@@ -64,10 +64,15 @@ from system_logic.terminal.ansi import (
 )
 
 from system_logic.commands.cmd.prompts import (
+    AGENT_RESPONSE_SCHEMA,
     JSON_SCHEMA,
+    prompt_agent_api,
     prompt_cmd_api,
     prompt_cmd_local,
 )
+from system_logic.commands.cmd.agent.capabilities import build_registry
+from system_logic.commands.cmd.agent.session import run_agent_session
+from system_logic.commands.cmd.agent import ui as agent_ui
 from system_logic.commands.cmd import ui as cmd_ui
 
 from system_logic.backends.local_ollama import (
@@ -92,6 +97,7 @@ class CmdResult:
     purpose: str
     command: str
     risk: str
+    mode: str = "command"
 
 
 # ============================================================
@@ -317,7 +323,12 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     # --- Build prompt & messages ---
     mem_ctx    = mem_context_text(cfg).strip()
     pwd        = os.getcwd()
-    sys_prompt = prompt_cmd_api(pwd) if backend == "api" else prompt_cmd_local(pwd)
+    agent_registry = build_registry(cfg) if backend == "api" else None
+    sys_prompt = (
+        prompt_cmd_api(pwd, agent_registry.catalog())
+        if backend == "api" and agent_registry is not None
+        else prompt_cmd_local(pwd)
+    )
     messages   = _build_messages(sys_prompt, mem_ctx, user_text)
 
     # --------------------------------------------------------
@@ -383,6 +394,7 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
         try:
             data = json.loads(raw_output)
             res = CmdResult(
+                mode=str(data.get("mode") or "command").strip().lower(),
                 purpose=_sanitize_text(str(data.get("purpose") or "")),
                 command=str(data.get("command") or "").strip(),
                 risk=_sanitize_text(str(data.get("risk") or "")),
@@ -393,6 +405,41 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     else:
         # Ollama: pakai parser heuristik karena tidak support json_schema
         res = _parse_model_output(raw_output)
+
+    if used_backend == "api" and res.mode == "agent":
+        registry = agent_registry or build_registry(cfg)
+        agent_prompt = prompt_agent_api(pwd, registry.catalog())
+        if mem_ctx:
+            agent_prompt += f"\n\nMEMORY CONTEXT:\n{mem_ctx}"
+        agent_ui.start_session()
+
+        def _agent_generate(agent_messages: list[dict[str, Any]]) -> str:
+            with Spinner("AI Agent sedang memahami konteks..."):
+                return gemini_generate(
+                    cfg,
+                    agent_messages,
+                    timeout=70,
+                    max_output_tokens=700,
+                    json_schema=AGENT_RESPONSE_SCHEMA,
+                )
+
+        try:
+            return run_agent_session(
+                user_text,
+                agent_prompt,
+                registry,
+                generate=_agent_generate,
+                prompt=agent_ui.prompt,
+                emit=agent_ui.render_message,
+            )
+        except KeyboardInterrupt:
+            flush_stdin()
+            print_brief_error("Sesi Agent dihentikan")
+            return 130
+        except Exception as ex:
+            record_last_error("cmd_agent", "api", str(ex))
+            print_brief_error(f"Sesi Agent gagal: {translate_api_error(ex)}")
+            return 2
 
     # --------------------------------------------------------
     # Guard: command kosong

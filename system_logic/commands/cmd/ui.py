@@ -88,6 +88,7 @@ def print_help() -> None:
         "",
         wrap("📌 Cara pakai:", width=w),
         wrap('  cmd "apa yang kamu mau lakukan"', width=w),
+        wrap("  cmd otomatis masuk AI Agent Mode untuk tugas multi-langkah yang memakai kapabilitas internal (API aktif).", width=w),
         "",
         wrap("🎛️  Flags:", width=w),
         wrap("  --help, -h   Tampilkan halaman ini", width=w),

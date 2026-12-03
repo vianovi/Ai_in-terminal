@@ -14,20 +14,21 @@ def _prog_name() -> str:
 
 def print_help() -> None:
     prog = _prog_name()
-    print_info("ai-term toolkit - Kakas Utilitas Jaringan & Sistem")
+    print_info("ai-term toolkit - Media, Dokumen, dan Utilitas")
     print("\nPenggunaan:")
     print(f"  {prog} toolkit download <url> [--out <path>]")
-    print(f"  {prog} toolkit inspect <url>")
-    print(f"  {prog} toolkit speedtest")
+    print(f"  {prog} toolkit convert")
+    print(f"  {prog} toolkit media [--yt] [url]")
     print(f"  {prog} toolkit help")
     print("\nSubcommand:")
     print("  download  Mengunduh file dari URL dengan progress bar, resume support, & auto filename/extension.")
-    print("  inspect   Memeriksa URL (HTTP status, Content-Type, size, final redirect, SSL cert info).")
-    print("  speedtest Mengukur latensi dan kecepatan unduh singkat ke CDN publik (Cloudflare/Google).")
+    print("  convert   Gambar→PDF, merge/split PDF, OCR lokal, dan PDF→Word.")
+    print("  media     Unduh media universal; --yt menambah mode YouTube dan thumbnail.")
     print("  help      Menampilkan pesan bantuan ini.")
     print("\nOpsi:")
     print("  -h, --help    Menampilkan bantuan untuk perintah atau subcommand.")
     print("  --out <path>  Jalur file/direktori tujuan untuk menyimpan file yang diunduh.")
+    print("  inspect/speedtest lama tetap tersedia untuk kompatibilitas, tetapi bukan menu Toolkit utama.")
 
 
 def print_download_help() -> None:

@@ -19,6 +19,16 @@ class TestCommandsToolkitCommand(unittest.TestCase):
         """Verifikasi bahwa modul target_module dapat diimpor dengan benar."""
         self.assertIsNotNone(target_module)
 
+    @patch("system_logic.commands.toolkit.media_command.handle", return_value=0)
+    def test_download_yt_flag_routes_to_youtube_media_flow(self, media_handle):
+        self.assertEqual(handle(["download", "--yt"], {}), 0)
+        media_handle.assert_called_once_with(["--yt"], {}, youtube_only=True)
+
+    @patch("system_logic.commands.toolkit.media_command.handle", return_value=0)
+    def test_media_subcommand_routes_to_universal_flow(self, media_handle):
+        self.assertEqual(handle(["media", "https://example.com/video"], {}), 0)
+        media_handle.assert_called_once_with(["https://example.com/video"], {})
+
     def test_format_size(self):
         """Verifikasi pemformatan ukuran byte ke satuan yang mudah dibaca manusia."""
         self.assertEqual(_format_size(None), "Tidakterhitung B")

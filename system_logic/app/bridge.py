@@ -27,7 +27,7 @@ def _root_help() -> None:
     print(f"  {c_cyan()}{prog} cmd{c_reset()} \"...\"             {c_dim()}# Generate perintah shell berdasarkan prompt{c_reset()}")
     print(f"  {c_cyan()}{prog} ai status{c_reset()}            {c_dim()}# Buka Dashboard / Control Panel Sistem{c_reset()}")
     print(f"  {c_cyan()}{prog} ai mon{c_reset()}               {c_dim()}# Buka System Monitor (CPU, RAM, Net, HW){c_reset()}")
-    print(f"  {c_cyan()}{prog} toolkit help{c_reset()}         {c_dim()}# Alat jaringan (Download chunk, inspect, speedtest){c_reset()}")
+    print(f"  {c_cyan()}{prog} toolkit help{c_reset()}         {c_dim()}# Toolkit media, dokumen, dan utilitas{c_reset()}")
     print(f"  {c_cyan()}{prog} xray --help{c_reset()}          {c_dim()}# Security & Analysis Scanner (OSINT, Steg, Net, File){c_reset()}")
     print(f"  {c_cyan()}{prog} gitx help{c_reset()}            {c_dim()}# Toolkit spesifik Git & AI Commit{c_reset()}")
     print("\nFish tip:")

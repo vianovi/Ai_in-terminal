@@ -289,8 +289,11 @@ class PingMonitor:
         Returns None on failure.
         """
         if self.probe_method == "icmp":
+            target = self.resolved_ip
+            if target is None:
+                return None
             rc, out = run_cmd(
-                ["ping", "-n", "-c", "1", "-W", str(max(1, int(self.interval * 2))), self.resolved_ip],
+                ["ping", "-n", "-c", "1", "-W", str(max(1, int(self.interval * 2))), target],
                 timeout=max(3, int(self.interval * 2) + 1),
             )
             if rc == 0:

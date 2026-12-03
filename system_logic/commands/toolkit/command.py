@@ -19,13 +19,27 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     rest = argv[1:]
 
     if subcmd == "download":
+        if "--yt" in rest:
+            from system_logic.commands.toolkit.media_command import handle as handle_media
+
+            return handle_media(rest, cfg, youtube_only=True)
         return _handle_download(rest)
+
+    if subcmd == "media":
+        from system_logic.commands.toolkit.media_command import handle as handle_media
+
+        return handle_media(rest, cfg)
 
     if subcmd == "inspect":
         return _handle_inspect(rest)
 
     if subcmd == "speedtest":
         return _handle_speedtest(rest)
+
+    if subcmd in {"convert", "documents"}:
+        from system_logic.commands.toolkit.documents_command import handle as handle_documents
+
+        return handle_documents(rest, cfg)
 
     print_brief_error(f"Subcommand toolkit '{subcmd}' tidak dikenal.")
     ui.print_help()

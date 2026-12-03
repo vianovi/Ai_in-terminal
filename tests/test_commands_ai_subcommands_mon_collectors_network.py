@@ -20,6 +20,13 @@ class Test_commands_ai_subcommands_mon_collectors_network(unittest.TestCase):
         monitor = target_module.PingMonitor("1.1.1.1", probe="icmp")
         self.assertEqual(monitor._single_ping(), 12.34)
 
+    @patch.object(target_module, "run_cmd")
+    def test_ping_monitor_skips_icmp_without_resolved_target(self, run_cmd):
+        monitor = target_module.PingMonitor("1.1.1.1", probe="icmp")
+        monitor.resolved_ip = None
+        self.assertIsNone(monitor._single_ping())
+        run_cmd.assert_not_called()
+
     def test_ping_stats_separate_window_and_session_loss(self):
         monitor = target_module.PingMonitor("1.1.1.1", window=4)
         monitor.history.extend([10.0, None, 20.0, None])
