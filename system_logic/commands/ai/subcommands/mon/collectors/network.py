@@ -14,6 +14,7 @@ Functions:
 from __future__ import annotations
 
 import socket
+import re
 import threading
 import time
 from collections import deque
@@ -207,14 +208,24 @@ class PingMonitor:
     DNS Optimization: Resolve hostname HANYA SEKALI di awal.
     """
 
-    def __init__(self, target: str = "8.8.8.8", window: int = 60):
+    def __init__(
+        self,
+        target: str = "8.8.8.8",
+        window: int = 60,
+        interval: float = 1.0,
+        probe: str = "icmp",
+    ):
         self.target   = target
         self.window   = window
+        self.interval = max(0.2, min(5.0, float(interval)))
+        self.probe_method = probe if probe in {"icmp", "tcp"} else "icmp"
         self.history: deque[float | None] = deque(maxlen=window)
         self.running   = False
         self.thread:   Optional[threading.Thread] = None
         self.last_ping: Optional[float] = None
+        self.last_success_ping: Optional[float] = None
         self.avg_ping:  Optional[float] = None
+        self.p95_ping:  Optional[float] = None
         self.jitter:    Optional[float] = None
         self.loss_count  = 0
         self.total_count = 0
@@ -248,22 +259,28 @@ class PingMonitor:
             self.total_count += 1
             if ping_ms is None:
                 self.loss_count += 1
+                self.last_ping = None
                 self.history.append(None)
             else:
                 self.last_ping = ping_ms
+                self.last_success_ping = ping_ms
                 self.history.append(ping_ms)
 
             valid_pings = [p for p in self.history if p is not None]
             if valid_pings:
                 self.avg_ping = sum(valid_pings) / len(valid_pings)
+                ordered = sorted(valid_pings)
+                p95_index = max(0, int((len(ordered) * 0.95) - 1))
+                self.p95_ping = ordered[p95_index]
                 if len(valid_pings) > 1:
                     diffs = [
-                        abs(valid_pings[i] - valid_pings[i - 1])
-                        for i in range(1, len(valid_pings))
+                        abs(a - b)
+                        for a, b in zip(self.history, list(self.history)[1:])
+                        if a is not None and b is not None
                     ]
                     self.jitter = sum(diffs) / len(diffs) if diffs else 0.0
 
-            time.sleep(1)
+            time.sleep(self.interval)
 
     def _single_ping(self) -> Optional[float]:
         """
@@ -271,6 +288,17 @@ class PingMonitor:
         Uses resolved IP — no repeated DNS lookups.
         Returns None on failure.
         """
+        if self.probe_method == "icmp":
+            rc, out = run_cmd(
+                ["ping", "-n", "-c", "1", "-W", str(max(1, int(self.interval * 2))), self.resolved_ip],
+                timeout=max(3, int(self.interval * 2) + 1),
+            )
+            if rc == 0:
+                match = re.search(r"time[=<]([0-9.]+)\s*ms", out)
+                if match:
+                    return float(match.group(1))
+            return None
+
         try:
             start = time.perf_counter()
             sock  = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -288,14 +316,23 @@ class PingMonitor:
         loss_pct = 0.0
         if self.total_count > 0:
             loss_pct = (self.loss_count / self.total_count) * 100
+        samples = list(self.history)
+        window_loss_pct = (
+            sum(value is None for value in samples) / len(samples) * 100
+            if samples else 0.0
+        )
 
         return {
             "target":      self.target,
             "resolved_ip": self.resolved_ip,
             "last_ping":   self.last_ping,
+            "last_success_ping": self.last_success_ping,
             "avg_ping":    self.avg_ping,
+            "p95_ping":    self.p95_ping,
             "jitter":      self.jitter,
             "loss_pct":    loss_pct,
+            "window_loss_pct": window_loss_pct,
+            "probe":       self.probe_method,
             "history":     list(self.history),
             "total_count": self.total_count,
             "loss_count":  self.loss_count,

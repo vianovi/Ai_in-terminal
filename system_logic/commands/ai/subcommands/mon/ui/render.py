@@ -181,13 +181,12 @@ def draw_ping_graph(
     else:
         scale_max = int((max_val + 99) // 100 * 100)
 
-    levels       = [scale_max, scale_max * 3 // 4, scale_max // 2, scale_max // 4, 0]
     graph_height = 6
     lines        = []
 
     for row in range(graph_height):
-        level_idx = row * len(levels) // graph_height
-        label     = f"{levels[level_idx]:>5.0f}ms" if level_idx < len(levels) else "      "
+        level_value = scale_max * (1.0 - row / (graph_height - 1))
+        label       = f"{level_value:>5.0f}ms"
         line_char = "┤" if row == 0 else ("└" if row == graph_height - 1 else "│")
 
         row_str = f"{label} {line_char}"
@@ -254,12 +253,12 @@ class NetSpeedTracker:
         self.rx         = 0.0   # bytes/sec received
         self.tx         = 0.0   # bytes/sec sent
         self._prev:     Optional[Dict[str, int]] = None
-        self._prev_time = time.time()
+        self._prev_time = time.monotonic()
         self._iface_checked_at = self._prev_time
 
     def update(self) -> None:
         """Baca network stats terbaru dan hitung speed."""
-        now = time.time()
+        now = time.monotonic()
         if self._auto_iface and now - self._iface_checked_at >= 5.0:
             detected = detect_primary_interface()
             if detected != self.iface:
@@ -267,6 +266,12 @@ class NetSpeedTracker:
                 self._prev = None
                 self.rx = self.tx = 0.0
             self._iface_checked_at = now
+
+        if self.iface is None:
+            self._prev = None
+            self.rx = self.tx = 0.0
+            self._prev_time = now
+            return
 
         stats = collect_network_stats(iface=self.iface)
         if not stats.get("ok"):

@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import deque
 from typing import Any, List, Optional
 
 from system_logic.terminal import ansi
@@ -428,11 +429,15 @@ def run_net_live_dashboard(args: List[str]) -> int:
         else:
             i += 1
 
-    ping = PingMonitor(target=target, window=window)
+    ping = PingMonitor(target=target, window=window, interval=interval, probe="icmp")
     ping.start()
 
     # NetSpeedTracker dari render (bukan inner class lagi)
     ns = NetSpeedTracker()
+    wifi_cache: dict[str, Any] = {"ok": False, "error": "waiting"}
+    wifi_last = 0.0
+    WIFI_EVERY = 2.0
+    traffic_history: deque[tuple[float, float]] = deque(maxlen=60)
 
     ansi.alt_screen_enter()
     ansi.cursor_hide()
@@ -445,12 +450,16 @@ def run_net_live_dashboard(args: List[str]) -> int:
                 w       = min(cols, 120)
 
                 stats = ping.get_stats()
-                wifi  = _get_full_wifi_stats()
+                now_mono = time.monotonic()
+                if now_mono - wifi_last >= WIFI_EVERY:
+                    wifi_cache = _get_full_wifi_stats()
+                    wifi_last = now_mono
+                wifi  = wifi_cache
                 ns.update()
+                traffic_history.append((ns.rx * 8.0, ns.tx * 8.0))
 
                 out = []
                 sep = "─" * w
-
                 # Header
                 now = time.strftime("%A | %H:%M:%S")
                 hdr = (
@@ -460,18 +469,16 @@ def run_net_live_dashboard(args: List[str]) -> int:
                 out.append(align_columns(hdr, f"{ansi.c_dim()}{now}{ansi.c_reset()}", w))
                 out.append(sep)
 
-                # Target
+                # Connection panel
                 ip  = stats.get("resolved_ip", target)
-                tgt = f"{ansi.c_bold()}TARGET{ansi.c_reset()}  {target}"
-                if ip != target:
-                    tgt += f" {ansi.c_dim()}({ip}){ansi.c_reset()}"
-                out.append(tgt)
+                target_ip = f"{target} ({ip})" if ip != target else target
+                out.append(f"┌─ {ansi.c_bold()}CONNECTION{ansi.c_reset()} {'─' * max(4, w - 16)}┐")
                 out.append(
-                    f"{ansi.c_bold()}CONFIG{ansi.c_reset()}  "
-                    f"interval: {interval}s    window: {window} samples    "
-                    f"iface: {ns.iface or 'all'}"
+                    f"│ TARGET {target_ip:<30}  IFACE {ns.iface or 'N/A':<10}  PROBE {stats.get('probe', 'N/A').upper()}"
                 )
-                out.append(sep)
+                out.append(
+                    f"│ SAMPLE {interval:.1f}s  WINDOW {window} samples (~{window * interval:.0f}s)  STATUS {'ONLINE' if stats.get('last_ping') is not None else 'WAITING'}"
+                )
 
                 # WiFi stats
                 if wifi.get("ok"):
@@ -485,11 +492,7 @@ def run_net_live_dashboard(args: List[str]) -> int:
                         f"{ansi.c_dim()}Temp: {temp}°C{ansi.c_reset()}" if temp else ""
                     )
 
-                    w1 = (
-                        f"{ansi.c_bold()}WiFi{ansi.c_reset()}    "
-                        f"{ssid} {sig_c}({sig_s}){ansi.c_reset()}  {ch}"
-                    )
-                    out.append(align_columns(w1, temp_s, w))
+                    out.append(f"│ WIFI   {ssid} {sig_c}({sig_s}){ansi.c_reset()}  {ch}  {temp_s}")
 
                     tx_r  = wifi.get("tx_bitrate", "N/A")
                     rx_r  = wifi.get("rx_bitrate", "N/A")
@@ -497,36 +500,36 @@ def run_net_live_dashboard(args: List[str]) -> int:
                     qual_s = (
                         f"{ansi.c_dim()}Quality: {qual}%{ansi.c_reset()}" if qual else ""
                     )
-                    lnk = (
-                        f"{ansi.c_bold()}Link PHY{ansi.c_reset()} "
-                        f"TX {ansi.c_green()}{tx_r}{ansi.c_reset()}  "
-                        f"RX {ansi.c_green()}{rx_r}{ansi.c_reset()}"
-                    )
-                    out.append(align_columns(lnk, qual_s, w))
+                    out.append(f"│ PHY    TX {ansi.c_green()}{tx_r}{ansi.c_reset()}  RX {ansi.c_green()}{rx_r}{ansi.c_reset()}  {qual_s}")
+                else:
+                    out.append("│ WIFI   unavailable")
+                out.append(f"└{'─' * max(4, w - 1)}┘")
 
-                    rx_bps  = _format_bitrate(ns.rx * 8)
-                    tx_bps  = _format_bitrate(ns.tx * 8)
-                    beacon  = wifi.get("beacon_loss")
-                    beacon_s = (
-                        f"{ansi.c_dim()}Beacon loss: {beacon}{ansi.c_reset()}"
-                        if beacon is not None and beacon >= 0 else ""
-                    )
-                    trf = (
-                        f"{ansi.c_bold()}Traffic[{ns.iface or 'all'}]{ansi.c_reset()} "
-                        f"↓ DL {ansi.c_cyan()}{rx_bps}{ansi.c_reset()}    "
-                        f"↑ UL {ansi.c_yellow()}{tx_bps}{ansi.c_reset()}"
-                    )
-                    out.append(align_columns(trf, beacon_s, w))
-                    out.append(sep)
+                # Traffic panel: independent from Wi-Fi detail availability.
+                rx_bps = _format_bitrate(ns.rx * 8)
+                tx_bps = _format_bitrate(ns.tx * 8)
+                spark_width = min(28, max(14, (w - 42) // 2))
+                dl_graph = _traffic_sparkline([p[0] for p in traffic_history], spark_width, ansi.c_cyan())
+                ul_graph = _traffic_sparkline([p[1] for p in traffic_history], spark_width, ansi.c_yellow())
+                rx_peak = _format_bitrate(max((p[0] for p in traffic_history), default=0.0))
+                tx_peak = _format_bitrate(max((p[1] for p in traffic_history), default=0.0))
+                traffic_title = f"TRAFFIC [{ns.iface or 'N/A'}]"
+                out.append(f"┌─ {ansi.c_bold()}{traffic_title}{ansi.c_reset()} {'─' * max(4, w - len(traffic_title) - 4)}┐")
+                out.append(f"│ ↓ DOWNLOAD {ansi.c_cyan()}{rx_bps:>12}{ansi.c_reset()}  {dl_graph}  {ansi.c_dim()}peak {rx_peak}{ansi.c_reset()}")
+                out.append(f"│ ↑ UPLOAD   {ansi.c_yellow()}{tx_bps:>12}{ansi.c_reset()}  {ul_graph}  {ansi.c_dim()}peak {tx_peak}{ansi.c_reset()}")
+                out.append(f"└{'─' * max(4, w - 1)}┘")
 
                 # Ping stats
                 last   = stats.get("last_ping")
                 avg    = stats.get("avg_ping")
+                p95    = stats.get("p95_ping")
                 jitter = stats.get("jitter")
-                loss   = stats.get("loss_pct", 0.0)
+                loss   = stats.get("window_loss_pct", 0.0)
+                session_loss = stats.get("loss_pct", 0.0)
 
                 last_s = f"{last:.0f}ms" if last else "TO"
                 avg_s  = f"{avg:.0f}ms"  if avg  else "N/A"
+                p95_s  = f"{p95:.0f}ms"  if p95  else "N/A"
                 jit_s  = f"{jitter:.0f}ms" if jitter else "N/A"
 
                 last_c = col_by_ping(last) if last else ansi.c_red()
@@ -542,14 +545,23 @@ def run_net_live_dashboard(args: List[str]) -> int:
                     ansi.c_red()
                 )
 
-                out.append(
-                    f"{ansi.c_bold()}PING{ansi.c_reset()}    "
-                    f"LAST {last_c}{last_s}{ansi.c_reset()}    "
-                    f"AVG {avg_c}{avg_s}{ansi.c_reset()}    "
-                    f"JITTER {jit_c}{jit_s}{ansi.c_reset()}    "
-                    f"LOSS {loss_c}{loss:.0f}%{ansi.c_reset()}"
+                latency_line = (
+                    f"│ {ansi.c_bold()}LAST{ansi.c_reset()} {last_c}{last_s}{ansi.c_reset()}  "
+                    f"AVG {avg_c}{avg_s}{ansi.c_reset()}  P95 {p95_s}  "
+                    f"JITTER {jit_c}{jit_s}{ansi.c_reset()}  "
+                    f"LOSS {loss_c}{loss:.0f}%{ansi.c_reset()} win / {session_loss:.0f}% ses"
                 )
-                out.append(sep)
+                out.append(f"┌─ {ansi.c_bold()}LATENCY{ansi.c_reset()} {'─' * max(4, w - 17)}┐")
+                out.append(latency_line)
+                out.append(
+                    f"│ PROBE {stats.get('probe', 'N/A').upper()}  "
+                    f"TARGET {target_ip}"
+                )
+                out.append(f"└{'─' * max(4, w - 1)}┘")
+                out.append(
+                    f"{ansi.c_dim()}Samples: {len([x for x in stats.get('history', []) if x is not None])}/"
+                    f"{len(stats.get('history', []))} valid{ansi.c_reset()}"
+                )
 
                 # Graph — pakai draw_ping_graph dari render.py
                 graph_lines = draw_ping_graph(stats.get("history", []), w)
@@ -564,7 +576,7 @@ def run_net_live_dashboard(args: List[str]) -> int:
                     f"{ansi.c_red()}●{ansi.c_reset()} >200ms  "
                     f"{ansi.c_red()}{ansi.c_bold()}×{ansi.c_reset()} timeout"
                 )
-                out.append(sep)
+                out.append("")
                 out.append(
                     f"{ansi.c_dim()}Ctrl+C untuk keluar.   "
                     f"Tip: 'ai mon net {target}' untuk diagnosis (dns + wifi).{ansi.c_reset()}"
@@ -708,6 +720,17 @@ def _get_full_wifi_stats() -> dict[str, Any]:
         pass
 
     return result
+
+
+def _traffic_sparkline(values: List[float], width: int = 28, color: str = "") -> str:
+    """Render a compact auto-scaled traffic sparkline."""
+    if not values:
+        return f"{ansi.c_dim()}waiting{ansi.c_reset()}"
+    visible = values[-width:]
+    peak = max(visible) or 1.0
+    glyphs = "·▂▃▄▅▆▇█"
+    graph = "".join(glyphs[min(7, int((value / peak) * 7))] for value in visible)
+    return f"{color}{graph}{ansi.c_reset()}" if color else graph
 
 
 def _format_bitrate(bps: float) -> str:
