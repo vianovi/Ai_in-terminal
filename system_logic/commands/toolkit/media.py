@@ -8,6 +8,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from system_logic.commands.toolkit.progress import download_progress, ytdlp_progress_hook
+from system_logic.commands.toolkit.documents import default_output_dir
+
 
 @dataclass(frozen=True)
 class MediaInfo:
@@ -23,7 +26,10 @@ def inspect_media(url: str, *, youtube_only: bool = False) -> MediaInfo:
     ydl_class = _youtube_dl()
     options = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True}
     with ydl_class(options) as ydl:
-        info = ydl.extract_info(normalized, download=False)
+        try:
+            info = ydl.extract_info(normalized, download=False)
+        except Exception as ex:
+            raise RuntimeError(_friendly_extractor_error(ex)) from None
     if not isinstance(info, dict):
         raise RuntimeError("Metadata media tidak terbaca.")
     heights = sorted(
@@ -51,13 +57,14 @@ def download_media(
     output_name: str | None = None,
     quality: int | None = None,
     youtube_only: bool = False,
+    allow_thumbnail: bool = False,
 ) -> dict[str, Any]:
     """Download video/audio/thumbnail. Source-derived names are the default."""
     normalized = _validate_url(url, youtube_only=youtube_only)
     action = action.strip().lower()
     if action not in {"video", "audio", "thumbnail"}:
         raise ValueError("Pilih action video, audio, atau thumbnail.")
-    if action == "thumbnail" and not youtube_only:
+    if action == "thumbnail" and not (youtube_only or allow_thumbnail):
         raise ValueError("Unduhan thumbnail tersedia lewat mode YouTube --yt.")
     category = {"video": "media", "audio": "audio", "thumbnail": "thumbnails"}[action]
     destination = Path(output_dir).expanduser() if output_dir else _default_output_dir(category)
@@ -93,17 +100,24 @@ def download_media(
         options["writethumbnail"] = True
 
     ydl_class = _youtube_dl()
-    with ydl_class(options) as ydl:
-        info = ydl.extract_info(normalized, download=True)
-        filename = ""
-        if action != "thumbnail" and isinstance(info, dict):
-            filename = str(info.get("filepath") or info.get("_filename") or "")
-        if not filename and isinstance(info, dict):
+    progress = download_progress()
+    task_id = progress.add_task(f"Unduh {action}", total=None)
+    options["progress_hooks"] = [ytdlp_progress_hook(progress, task_id, f"Unduh {action}")]
+    with progress:
+        with ydl_class(options) as ydl:
             try:
-                if action != "thumbnail":
-                    filename = str(ydl.prepare_filename(info))
-            except Exception:
+                info = ydl.extract_info(normalized, download=True)
                 filename = ""
+                if action != "thumbnail" and isinstance(info, dict):
+                    filename = str(info.get("filepath") or info.get("_filename") or "")
+                if not filename and isinstance(info, dict):
+                    try:
+                        if action != "thumbnail":
+                            filename = str(ydl.prepare_filename(info))
+                    except Exception:
+                        filename = ""
+            except Exception as ex:
+                raise RuntimeError(_friendly_extractor_error(ex)) from None
     return {
         "status": "ok",
         "title": str((info or {}).get("title") or "") if isinstance(info, dict) else "",
@@ -120,6 +134,15 @@ def _youtube_dl() -> Any:
     except ImportError as ex:
         raise RuntimeError("Media downloader memerlukan yt-dlp.") from ex
     return YoutubeDL
+
+
+def _friendly_extractor_error(error: Exception) -> str:
+    message = str(error).strip()
+    if message.startswith("ERROR: "):
+        message = message[len("ERROR: "):]
+    if "Unsupported URL" in message:
+        return "Situs ini belum didukung oleh engine media. Coba tautan file langsung atau pastikan host tersedia di engine toolkit."
+    return message or "Engine media gagal membaca atau mengunduh sumber ini."
 
 
 def _validate_url(url: str, *, youtube_only: bool) -> str:
@@ -158,8 +181,7 @@ def _video_format(quality: int | None) -> str:
 
 
 def _default_output_dir(category: str) -> Path:
-    root = {"media": "Videos", "audio": "Music"}.get(category, "Downloads")
-    return Path.home() / root / f"ai-astnt_{category}"
+    return default_output_dir({"media": "video", "audio": "audio", "thumbnail": "thumbnails"}.get(category, category))
 
 
 def _sanitize_filename(value: str) -> str:

@@ -84,7 +84,18 @@ class TestToolkitDocuments(unittest.TestCase):
         with patch("system_logic.commands.toolkit.documents.Path.home", return_value=Path("/tmp/example")):
             self.assertEqual(default_output_dir("video"), Path("/tmp/example/Videos/ai-astnt_video"))
             self.assertEqual(default_output_dir("audio"), Path("/tmp/example/Music/ai-astnt_audio"))
+            self.assertEqual(default_output_dir("images"), Path("/tmp/example/Pictures/ai-astnt_images"))
+            self.assertEqual(default_output_dir("thumbnails"), Path("/tmp/example/Pictures/ai-astnt_thumbnails"))
             self.assertEqual(default_output_dir("unknown"), Path("/tmp/example/Downloads/ai-astnt_unknown"))
+
+    def test_download_category_routes_common_extensions(self) -> None:
+        from system_logic.commands.toolkit.documents import download_category
+
+        self.assertEqual(download_category("photo.webp"), "images")
+        self.assertEqual(download_category("song.flac"), "audio")
+        self.assertEqual(download_category("clip.mkv"), "video")
+        self.assertEqual(download_category("report.docx"), "documents")
+        self.assertEqual(download_category("page.html", "text/html"), "downloads")
 
     @unittest.skipUnless(shutil.which("pdfseparate"), "pdfseparate/poppler is not installed")
     def test_pdf_split_creates_page_files_without_changing_source(self) -> None:
@@ -133,8 +144,9 @@ class TestToolkitDocuments(unittest.TestCase):
         source_image = self.root / "source.png"
         self._write_image(source_image, "black")
         source_pdf = images_to_pdf(source_image, self.root / "source.pdf")
-        with self.assertRaisesRegex(RuntimeError, "pdf2docx"):
-            pdf_to_docx(source_pdf, self.root / "source.docx")
+        with patch.dict("sys.modules", {"pdf2docx": None}):
+            with self.assertRaisesRegex(RuntimeError, "pdf2docx"):
+                pdf_to_docx(source_pdf, self.root / "source.docx")
         self.assertFalse((self.root / "source.docx").exists())
 
 

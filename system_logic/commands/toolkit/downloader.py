@@ -10,14 +10,7 @@ from typing import Any
 
 import aiohttp
 from aiohttp_retry import RetryClient, ExponentialRetry
-from rich.progress import (
-    Progress,
-    BarColumn,
-    DownloadColumn,
-    TransferSpeedColumn,
-    TimeRemainingColumn,
-    TextColumn,
-)
+from system_logic.commands.toolkit.progress import download_progress
 
 MIME_EXTENSION_MAP: dict[str, str] = {
     "text/html": ".html",
@@ -191,14 +184,7 @@ async def async_download_file(url: str, out_path: str | None = None, timeout_sec
                         if cl and cl.isdigit():
                             total_size = int(cl) + initial_downloaded
 
-                    progress = Progress(
-                        TextColumn("[progress.description]{task.description}"),
-                        BarColumn(),
-                        "[progress.percentage]{task.percentage:>3.0f}%",
-                        DownloadColumn(),
-                        TransferSpeedColumn(),
-                        TimeRemainingColumn(),
-                    )
+                    progress = download_progress()
 
                     start_time = time.time()
                     downloaded = initial_downloaded

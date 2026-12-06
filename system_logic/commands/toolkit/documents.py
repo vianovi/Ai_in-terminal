@@ -10,6 +10,9 @@ from typing import Any
 
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+_AUDIO_SUFFIXES = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma", ".aiff", ".alac"}
+_VIDEO_SUFFIXES = {".mp4", ".m4v", ".mkv", ".mov", ".avi", ".webm", ".mpeg", ".mpg", ".ts", ".wmv", ".3gp"}
+_DOCUMENT_SUFFIXES = {".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt", ".md", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp", ".csv"}
 
 
 def default_output_dir(category: str) -> Path:
@@ -21,13 +24,32 @@ def default_output_dir(category: str) -> Path:
         "video": "Videos",
         "audio": "Music",
         "music": "Music",
-        "thumbnails": "Downloads",
+        "thumbnails": "Pictures",
+        "image": "Pictures",
+        "images": "Pictures",
+        "picture": "Pictures",
+        "pictures": "Pictures",
         "downloads": "Downloads",
     }
     root_name = roots.get(safe_category, "Downloads")
     if not safe_category:
         raise ValueError("Kategori output tidak valid.")
     return Path.home() / root_name / f"ai-astnt_{safe_category}"
+
+
+def download_category(filename: str, content_type: str = "") -> str:
+    """Choose a user library folder from a downloaded file's extension/MIME."""
+    suffix = Path(filename).suffix.lower()
+    mime = content_type.split(";", 1)[0].strip().lower()
+    if suffix in IMAGE_SUFFIXES or mime.startswith("image/"):
+        return "images"
+    if suffix in _AUDIO_SUFFIXES or mime.startswith("audio/"):
+        return "audio"
+    if suffix in _VIDEO_SUFFIXES or mime.startswith("video/"):
+        return "video"
+    if suffix in _DOCUMENT_SUFFIXES or mime in {"application/pdf", "application/msword"}:
+        return "documents"
+    return "downloads"
 
 
 def collect_images(source: str | Path) -> list[Path]:
@@ -250,7 +272,7 @@ def pdf_to_docx(
     ocr_first: bool = False,
     language: str = "eng",
 ) -> Path:
-    """Convert PDF to DOCX locally; optionally OCR scanned pages first."""
+    """Convert digital PDF layout, or write local OCR text as editable Word paragraphs."""
     source_path = _require_pdf(source)
     destination = _new_destination(output, source_path, suffix=".docx")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -259,17 +281,13 @@ def pdf_to_docx(
     temporary = Path(temp_name)
     temporary.unlink()
     try:
-        try:
-            from pdf2docx import Converter  # type: ignore[import-not-found]
-        except ImportError as ex:
-            raise RuntimeError("PDF ke Word memerlukan pdf2docx. Pasang dependensi Toolkit terlebih dahulu.") from ex
         if ocr_first:
-            with tempfile.TemporaryDirectory(prefix="ai-term-docx-ocr-") as work_name:
-                conversion_source = ocr_pdf(
-                    source_path, Path(work_name) / "searchable.pdf", language
-                )
-                _convert_docx(Converter, conversion_source, temporary)
+            _ocr_text_to_docx(source_path, temporary, language)
         else:
+            try:
+                from pdf2docx import Converter  # type: ignore[import-not-found, import-untyped]
+            except ImportError as ex:
+                raise RuntimeError("PDF ke Word memerlukan pdf2docx. Pasang dependensi Toolkit terlebih dahulu.") from ex
             _convert_docx(Converter, source_path, temporary)
         if not temporary.is_file():
             raise RuntimeError("Konverter tidak menghasilkan file DOCX.")
@@ -277,6 +295,44 @@ def pdf_to_docx(
     finally:
         temporary.unlink(missing_ok=True)
     return destination
+
+
+def _ocr_text_to_docx(source: Path, output: Path, language: str) -> None:
+    """Read the OCR text layer instead of passing scanned page images to pdf2docx."""
+    try:
+        from docx import Document
+    except ImportError as ex:
+        raise RuntimeError("Word dengan OCR memerlukan python-docx. Pasang dependensi Toolkit terlebih dahulu.") from ex
+    pdftotext = _require_binary("pdftotext", "paket poppler-utils")
+    with tempfile.TemporaryDirectory(prefix="ai-term-docx-ocr-") as work_name:
+        work = Path(work_name)
+        searchable = ocr_pdf(source, work / "searchable.pdf", language)
+        extracted = work / "text.txt"
+        result = subprocess.run(
+            [pdftotext, "-layout", "-enc", "UTF-8", str(searchable), str(extracted)],
+            capture_output=True, text=True, timeout=120, check=False,
+        )
+        if result.returncode or not extracted.is_file():
+            raise RuntimeError("Teks hasil OCR tidak dapat diekstrak; file Word tidak dibuat.")
+        text = extracted.read_text(encoding="utf-8")
+        # Form-feed boundaries identify source pages; remove only Poppler's final delimiter.
+        pages = text.split("\f")
+        if len(pages) > 1 and not pages[-1].strip():
+            pages.pop()
+        # Remove controls disallowed by XML 1.0 while preserving Unicode, tabs and newlines.
+        pages = ["".join(char for char in page if char in "\t\n\r" or
+                 0x20 <= ord(char) <= 0xD7FF or 0xE000 <= ord(char) <= 0xFFFD or
+                 0x10000 <= ord(char) <= 0x10FFFF) for page in pages]
+        if not any(page.strip() for page in pages):
+            raise RuntimeError("OCR tidak menemukan teks yang dapat dibaca. Cek bahasa dan kejelasan scan; file Word tidak dibuat.")
+        document = Document()
+        for index, page in enumerate(pages):
+            if index:
+                document.add_page_break()
+            for paragraph in page.strip().split("\n\n"):
+                if paragraph.strip():
+                    document.add_paragraph(paragraph.strip())
+        document.save(str(output))
 
 
 def _convert_docx(converter_class: Any, source: Path, output: Path) -> None:

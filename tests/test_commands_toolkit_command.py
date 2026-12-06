@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 import system_logic.commands.toolkit.command as target_module
@@ -19,15 +20,28 @@ class TestCommandsToolkitCommand(unittest.TestCase):
         """Verifikasi bahwa modul target_module dapat diimpor dengan benar."""
         self.assertIsNotNone(target_module)
 
-    @patch("system_logic.commands.toolkit.media_command.handle", return_value=0)
-    def test_download_yt_flag_routes_to_youtube_media_flow(self, media_handle):
+    @patch("system_logic.commands.toolkit.youtube_command.handle", return_value=0)
+    def test_download_yt_flag_routes_to_youtube_specific_flow(self, youtube_handle):
         self.assertEqual(handle(["download", "--yt"], {}), 0)
-        media_handle.assert_called_once_with(["--yt"], {}, youtube_only=True)
+        youtube_handle.assert_called_once_with(["--yt"], {})
 
     @patch("system_logic.commands.toolkit.media_command.handle", return_value=0)
     def test_media_subcommand_routes_to_universal_flow(self, media_handle):
         self.assertEqual(handle(["media", "https://example.com/video"], {}), 0)
         media_handle.assert_called_once_with(["https://example.com/video"], {})
+
+    @patch("system_logic.commands.toolkit.command.download_with_gallery_dl")
+    @patch("system_logic.commands.toolkit.command.select_engine", return_value="gallery-dl")
+    @patch("system_logic.commands.toolkit.command.default_output_dir", return_value=Path("/tmp/toolkit-downloads"))
+    @patch("system_logic.commands.toolkit.command.prompt_text", return_value="")
+    def test_known_host_routes_to_gallery_dl_before_generic_inspection(
+        self, _prompt, _output_dir, _engine, gallery_download
+    ):
+        gallery_download.return_value = {"status": "ok", "output_dir": "/tmp/toolkit-downloads"}
+        self.assertEqual(_handle_download(["https://mixdrop.top/f/file-id"]), 0)
+        gallery_download.assert_called_once_with(
+            "https://mixdrop.top/f/file-id", Path("/tmp/toolkit-downloads")
+        )
 
     def test_format_size(self):
         """Verifikasi pemformatan ukuran byte ke satuan yang mudah dibaca manusia."""

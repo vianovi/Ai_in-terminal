@@ -6,8 +6,8 @@ from typing import Any
 
 from system_logic.commands.toolkit.documents import default_output_dir
 from system_logic.commands.toolkit.media import download_media, inspect_media
+from system_logic.commands.toolkit.presentation import field, section
 from system_logic.terminal.ansi import (
-    Spinner,
     print_brief_error,
     print_info,
     print_success,
@@ -37,18 +37,26 @@ def handle(argv: list[str], _cfg: dict[str, Any], *, youtube_only: bool = False)
             print_info("Dibatalkan; URL belum diisi.")
             return 0
         info = inspect_media(url, youtube_only=youtube_only)
-        print_info(f"Sumber: {info.title} · {info.extractor}")
+        section("SUMBER TERDETEKSI")
+        field("Judul", info.title)
+        field("Platform", info.extractor)
+        youtube_source = "youtube" in info.extractor.lower()
         if info.duration_seconds is not None:
-            print_info(f"Durasi: {info.duration_seconds} detik")
+            minutes, seconds = divmod(info.duration_seconds, 60)
+            field("Durasi", f"{minutes}:{seconds:02d}")
+        if info.available_heights:
+            field("Resolusi", ", ".join(f"{height}p" for height in info.available_heights))
+        field("Thumbnail", "tersedia" if info.thumbnail_url else "tidak terdeteksi")
 
-        print("\nPilih hasil:")
-        print("  1  Video")
-        print("  2  Audio MP3")
-        if youtube_only:
-            print("  3  Thumbnail YouTube")
-        action_choice = prompt_text("Pilihan › ").strip()
+        section("PILIH JENIS UNDUHAN")
+        print("  1  Video   Simpan video; kualitas dapat dipilih")
+        print("  2  Audio   Ekstrak audio menjadi MP3")
+        if youtube_only or youtube_source:
+            print("  3  Gambar  Simpan thumbnail YouTube")
+        print()
+        action_choice = prompt_text("Pilihan [1] › ").strip() or "1"
         action_map = {"1": "video", "2": "audio"}
-        if youtube_only:
+        if youtube_only or youtube_source:
             action_map["3"] = "thumbnail"
         action = action_map.get(action_choice)
         if not action:
@@ -57,42 +65,55 @@ def handle(argv: list[str], _cfg: dict[str, Any], *, youtube_only: bool = False)
 
         quality: int | None = None
         if action == "video":
-            if info.available_heights:
-                print_info("Resolusi tersedia: " + ", ".join(f"{height}p" for height in info.available_heights))
-            quality_text = prompt_text("Batas resolusi, kosong = kualitas terbaik › ").strip().lower()
+            quality_text = prompt_text("Batas resolusi (Enter = terbaik yang tersedia) › ").strip().lower()
             if quality_text:
                 quality_text = quality_text.removesuffix("p")
                 quality = int(quality_text)
 
         category = {"video": "media", "audio": "audio", "thumbnail": "thumbnails"}[action]
-        output_name = prompt_text(f"Nama file [{info.title}] › ").strip() or None
+        default_name = info.title
         default_dir = default_output_dir(category)
-        location = prompt_text(f"Folder output [{default_dir}] › ").strip()
+        section("PENGATURAN OUTPUT")
+        field("Nama default", default_name)
+        field("Folder default", str(default_dir))
+        output_name = prompt_text("Nama baru (Enter = gunakan judul sumber) › ").strip() or None
+        location = prompt_text("Folder lain (Enter = gunakan folder default) › ").strip()
         output_dir = Path(location).expanduser() if location else default_dir
-        with Spinner("Toolkit sedang memproses unduhan..."):
-            result = download_media(
-                url,
-                action=action,
-                output_dir=output_dir,
-                output_name=output_name,
-                quality=quality,
-                youtube_only=youtube_only,
-            )
+        chosen_name = output_name or default_name
+        section("RINGKASAN")
+        field("Aksi", {"video": "Video", "audio": "Audio MP3", "thumbnail": "Thumbnail"}[action])
+        field("Kualitas", f"maks. {quality}p" if quality else "terbaik yang tersedia" if action == "video" else "default")
+        field("Nama", chosen_name)
+        field("Lokasi", str(output_dir))
+        print()
+        result = download_media(
+            url,
+            action=action,
+            output_dir=output_dir,
+            output_name=output_name,
+            quality=quality,
+            youtube_only=youtube_only,
+            allow_thumbnail=youtube_source,
+        )
     except KeyboardInterrupt:
         print_brief_error("Unduhan dibatalkan")
         return 130
     except (OSError, RuntimeError, ValueError, TypeError) as ex:
         print_brief_error(str(ex))
         return 2
-    print_success(f"Selesai: {result.get('output') or result['output_dir']}")
+    saved_path = result.get("output") or result["output_dir"]
+    print_success("Unduhan selesai")
+    field("Disimpan di", saved_path)
     return 0
 
 
 def print_help() -> None:
     print_info("Toolkit Media Downloader")
-    print("  toolkit media [URL]          Downloader universal via yt-dlp")
-    print("  toolkit media --yt [URL]     Mode YouTube + opsi thumbnail")
-    print("  toolkit download --yt [URL]  Alias dari mode YouTube")
-    print("URL dapat ditempel langsung atau dimasukkan setelah command dijalankan.")
-    print("Pilih video/audio, kualitas, nama, dan folder setelah sumber terbaca.")
-    print("Unduh hanya konten yang haknya kamu miliki atau diizinkan.")
+    section("PENGGUNAAN")
+    field("Universal", "toolkit media [URL] · sumber yang didukung yt-dlp")
+    field("YouTube", "toolkit download --yt [URL] · downloader khusus MP4/MP3")
+    field("Thumbnail", "Tersedia di toolkit media untuk sumber YouTube")
+    section("ALUR")
+    field("URL", "Tempel setelah command atau masukkan saat diminta.")
+    field("Pilihan", "Tentukan video/audio, kualitas, nama, dan folder setelah sumber dibaca.")
+    field("Catatan", "Unduh konten yang kamu miliki atau diizinkan untuk diunduh.")

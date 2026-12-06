@@ -106,6 +106,16 @@ class TestToolkitMedia(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     download_media("https://youtube.com/watch?v=abc", action="video", quality=100, output_dir=temp_dir)
 
+    @patch("system_logic.commands.toolkit.media._youtube_dl")
+    def test_unsupported_extractor_error_becomes_friendly_runtime_error(self, loader: object) -> None:
+        class BrokenYoutubeDL(FakeYoutubeDL):
+            def extract_info(self, _url: str, download: bool = False) -> dict[str, object]:
+                raise RuntimeError("ERROR: Unsupported URL: https://unsupported.example/watch")
+
+        loader.return_value = BrokenYoutubeDL
+        with self.assertRaisesRegex(RuntimeError, "Situs ini belum didukung"):
+            inspect_media("https://unsupported.example/watch")
+
 
 if __name__ == "__main__":
     unittest.main()

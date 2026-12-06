@@ -31,6 +31,7 @@ def inspect_url(url: str, timeout: float = 10.0) -> dict[str, Any]:
         "http_reason": None,
         "content_type": None,
         "content_length": None,
+        "content_disposition": None,
         "final_url": None,
         "redirected": False,
         "ssl_info": None,
@@ -53,6 +54,7 @@ def inspect_url(url: str, timeout: float = 10.0) -> dict[str, Any]:
 
             headers = resp.headers
             res["content_type"] = headers.get("Content-Type", "Unknown")
+            res["content_disposition"] = headers.get("Content-Disposition")
             cl = headers.get("Content-Length")
             res["content_length"] = int(cl) if cl and cl.isdigit() else None
     except urllib.error.HTTPError as ex:
@@ -62,6 +64,7 @@ def inspect_url(url: str, timeout: float = 10.0) -> dict[str, Any]:
         res["redirected"] = (ex.url != url)
         if hasattr(ex, "headers") and ex.headers:
             res["content_type"] = ex.headers.get("Content-Type", "Unknown")
+            res["content_disposition"] = ex.headers.get("Content-Disposition")
             cl = ex.headers.get("Content-Length")
             res["content_length"] = int(cl) if cl and cl.isdigit() else None
     except urllib.error.URLError as ex:

@@ -417,7 +417,7 @@
         <a href="#cmd-gitx" class="nav-item">🌿 ai gitx (AI Git Helper)</a>
 
         <div class="nav-category">Utility & Security Suites</div>
-        <a href="#cmd-toolkit" class="nav-item">🧰 toolkit (Net & System)</a>
+        <a href="#cmd-toolkit" class="nav-item">🧰 toolkit (Media & Dokumen)</a>
         <a href="#cmd-xray" class="nav-item">🛡️ xray (Forensics & OSINT)</a>
 
         <div class="nav-category">Proyek & Pemeliharaan</div>
@@ -688,38 +688,62 @@ pip install rich aiohttp aiohttp_retry psutil requests pillow stegano</code></pr
 
     <!-- COMMAND: TOOLKIT -->
     <section class="section-block doc-item" id="cmd-toolkit">
-        <h2 class="section-title">🧰 Modul Baru: `toolkit` (Network & System Utilities)</h2>
+        <h2 class="section-title">🧰 Modul: `toolkit` (Media & Dokumen Lokal)</h2>
         <div class="card">
             <p>
-                Kakas jaringan canggih yang dirancang tangguh (resilient) menggunakan teknologi asinkron <code>aiohttp</code>, <code>aiohttp_retry</code>, dan <code>rich.progress</code>.
+                Toolkit serbaguna untuk unduhan, media, dan pengolahan dokumen secara lokal. Alurnya interaktif: setelah sumber dibaca, Toolkit menampilkan informasi yang tersedia lalu menanyakan pilihan nama dan folder. Data dokumen dan OCR tidak dikirim ke layanan online.
             </p>
 
-            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">1. `toolkit download` (Resilient Chunked Downloader)</h3>
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">1. `toolkit download` (Universal Downloader)</h3>
             <div class="command-syntax">
-                <span>./ai-term toolkit download &lt;url&gt; [--out &lt;path&gt;]</span>
-                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit download https://example.com/file.iso')">Salin</button>
+                <span>toolkit download [url]</span>
+                <button class="copy-btn" onclick="copyCode(this, 'toolkit download https://example.com/file.iso')">Salin</button>
             </div>
             <ul>
-                <li><b>Chunked Streaming:</b> Mengunduh file besar secara terfragmentasi (64KB chunks) tanpa membebani RAM.</li>
-                <li><b>Visual Rich Progress Bar:</b> Menampilkan persentase, kecepatan (MB/s), total data, dan estimasi waktu selesai (ETA).</li>
-                <li><b>Resume Support (HTTP 206):</b> Melanjutkan unduhan terputus jika file parsial ditemukan pada disk lokal.</li>
-                <li><b>Exponential Backoff Retry:</b> Secara otomatis mencoba kembali hingga 5 kali bila menemui error jaringan sementara (HTTP 429, 500, 502, 503, 504).</li>
-                <li><b>Defensive Error Handling:</b> Penanganan eksplisit untuk DNS Failure, Connection Refused, dan Timeout.</li>
+                <li><b>Pemeriksaan sumber:</b> Menampilkan URL akhir, jenis file, ukuran, dan nama sumber sebelum mengunduh.</li>
+                <li><b>Engine adaptif:</b> URL file langsung memakai downloader HTTP; host tertentu seperti GoFile dan MixDrop dapat memakai <code>gallery-dl</code>; halaman media diteruskan ke engine media.</li>
+                <li><b>Nama dan folder interaktif:</b> Default mengikuti sumber, tetapi nama dan lokasi bisa diubah setelah pemeriksaan.</li>
+                <li><b>Progress seragam:</b> Menampilkan bar, data terunduh/total, kecepatan, dan ETA bila informasi total tersedia.</li>
+                <li><b>Resilient:</b> Mendukung retry dan resume HTTP bila server mendukungnya.</li>
             </ul>
 
-            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">2. `toolkit inspect` (Deep URL & SSL Inspector)</h3>
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">2. `toolkit download --yt` (YouTube Downloader Khusus)</h3>
             <div class="command-syntax">
-                <span>./ai-term toolkit inspect &lt;url&gt;</span>
-                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit inspect https://github.com')">Salin</button>
+                <span>toolkit download --yt [url]</span>
+                <button class="copy-btn" onclick="copyCode(this, 'toolkit download --yt https://youtu.be/VIDEO_ID')">Salin</button>
             </div>
-            <p>Memeriksa HTTP Status Code, Redirect Chain, MIME Content-Type, Content-Length, dan informasi mendalam Sertifikat SSL/TLS (Issuer, Common Name, Masa Berlaku, Sisa Hari Kedaluwarsa).</p>
+            <p>Engine YouTube terpisah berbasis <code>yt-dlp</code>. Pengguna dapat memilih video MP4, audio, atau thumbnail; kualitas video, mode kompatibilitas MP4, nama file, dan folder tujuan ditanyakan secara interaktif.</p>
+            <ul>
+                <li><b>Video:</b> <code>~/Videos/ai-astnt_media</code></li>
+                <li><b>Audio:</b> <code>~/Music/ai-astnt_audio</code></li>
+                <li><b>Thumbnail:</b> <code>~/Pictures/ai-astnt_thumbnails</code></li>
+            </ul>
 
-            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">3. `toolkit speedtest` (Latency & CDN Benchmark)</h3>
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">3. `toolkit media` (Media Universal)</h3>
             <div class="command-syntax">
-                <span>./ai-term toolkit speedtest</span>
-                <button class="copy-btn" onclick="copyCode(this, './ai-term toolkit speedtest')">Salin</button>
+                <span>toolkit media [url]</span>
+                <button class="copy-btn" onclick="copyCode(this, 'toolkit media https://example.com/video')">Salin</button>
             </div>
-            <p>Mengukur RTT Round-Trip latency (ping) dan throughput kecepatan unduh singkat ke edge CDN publik (Cloudflare & Google).</p>
+            <p>Membaca pilihan media dari extractor <code>yt-dlp</code>, lalu menawarkan video atau audio dengan nama dan folder yang dapat dikustomisasi. Gunakan <code>--yt</code> untuk flow YouTube khusus.</p>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">4. `toolkit convert` (Gambar & PDF)</h3>
+            <div class="command-syntax">
+                <span>toolkit convert ["file atau folder"]</span>
+                <button class="copy-btn" onclick="copyCode(this, 'toolkit convert')">Salin</button>
+            </div>
+            <p>Mulai dengan <code>toolkit convert "dokumen.pdf"</code>: nama relatif dicari dari direktori terminal aktif, tanpa meminta path ulang. Tanpa argumen, sumber ditanyakan terlebih dahulu. Ringkasan nama, format, ukuran, dan detail PDF yang tersedia muncul sebelum pilihan alat. Pemeriksaan sampel teks hingga tiga halaman membantu menyarankan konversi biasa atau OCR.</p>
+            <p>Untuk PDF, pilih <strong>PDF → Word (.docx)</strong>, <strong>PDF scan → Word dengan OCR (.docx)</strong>, <strong>PDF searchable (.pdf)</strong>, atau pisahkan halaman. PDF searchable tetap berupa PDF dengan teks yang dapat dicari/disalin, bukan Word. Mode Word OCR menghasilkan paragraf yang dapat diedit dengan pemisah halaman, bukan gambar halaman; gambar serta tata letak tabel asli tidak dipertahankan. Jika OCR tidak menemukan teks, file Word tidak dibuat. Mode Word biasa tetap menggunakan konversi tata letak. Dependensi yang belum tersedia ditandai di menu, dan bahasa OCR dipilih dari data yang terpasang.</p>
+            <p>Untuk gambar, pilih gambar → PDF; folder gambar dapat dijadikan satu PDF, sedangkan folder berisi minimal dua PDF dapat digabungkan. Isi folder diurutkan berdasarkan nama, tanpa subfolder. Format gambar: JPG/JPEG, PNG, WebP, BMP, dan TIFF. Nama serta folder hasil ditanyakan setelah memilih alat; pemrosesan berlangsung lokal.</p>
+
+            <h3 style="color: var(--accent-cyan); margin: 1.25rem 0 0.5rem;">5. Folder output default</h3>
+            <ul>
+                <li><b>Documents:</b> PDF, DOCX, dan format dokumen lain.</li>
+                <li><b>Downloads:</b> HTML dan format umum yang tidak masuk kategori lain.</li>
+                <li><b>Music:</b> Semua format audio yang dikenali, bukan hanya MP3.</li>
+                <li><b>Videos:</b> Semua format video yang dikenali.</li>
+                <li><b>Pictures:</b> Semua format gambar, termasuk JPG, PNG, WebP, BMP, dan TIFF.</li>
+            </ul>
+            <p style="color: var(--text-muted);">Semua unduhan menampilkan progress bar dengan ukuran terunduh/total, kecepatan, dan ETA jika server menyediakan ukuran total. Lokasi dan nama dapat diganti saat proses berjalan.</p>
         </div>
     </section>
 
@@ -828,7 +852,7 @@ pip install rich aiohttp aiohttp_retry psutil requests pillow stegano</code></pr
 │       ├── ai/                # Subcommands: status, mon, run, gitx, help
 │       ├── ask/               # Modul tanya jawab & interactive chat
 │       ├── cmd/               # Modul generator perintah shell Linux
-│       ├── toolkit/           # Modul download, inspect, speedtest
+│       ├── toolkit/           # Modul download, media, convert, inspect, speedtest
 │       └── xray/              # Modul forensic OSINT, steg, file, net & HTML exporter
 ├── tests/                     # Test suite komprehensif (120 unit tests)
 ├── docs/                      # Dokumentasi teknis & blueprint modul

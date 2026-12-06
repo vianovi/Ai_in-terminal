@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import socket
-import sys
 import time
 import urllib.request
 import urllib.error
 from typing import Any
+
+from system_logic.commands.toolkit.presentation import field, section
+from system_logic.terminal.ansi import print_info
 
 TEST_TARGETS = [
     {
@@ -76,19 +78,18 @@ def measure_download_speed(url: str, duration: float = 3.0, timeout: float = 5.0
 
 def run_speedtest(verbose_ui: bool = True) -> dict[str, Any]:
     if verbose_ui:
-        sys.stdout.write("[+] Memulai uji latensi & kecepatan download CDN...\n\n")
-        sys.stdout.flush()
+        section("UJI KONEKSI")
+        print_info("Mengukur latensi dan kecepatan unduh dari dua CDN publik.")
 
     results: list[dict[str, Any]] = []
 
-    for target in TEST_TARGETS:
+    for index, target in enumerate(TEST_TARGETS, start=1):
         name = target["name"]
         host = target["ping_host"]
         url = target["download_url"]
 
         if verbose_ui:
-            sys.stdout.write(f"  * Menghubungi {name} ({host})... ")
-            sys.stdout.flush()
+            print_info(f"Sampel {index}/{len(TEST_TARGETS)} · {name} ({host})")
 
         latency = measure_latency(host)
         speed_info = measure_download_speed(url)
@@ -106,9 +107,9 @@ def run_speedtest(verbose_ui: bool = True) -> dict[str, Any]:
             if speed_info["status"] == "ok":
                 spd_str = f"{speed_info['mbps']:.2f} Mbps ({speed_info['mb_per_sec']:.2f} MB/s)"
             else:
-                spd_str = "Gagal tes download"
-            sys.stdout.write(f"Latensi: {lat_str} | Speed: {spd_str}\n")
-            sys.stdout.flush()
+                spd_str = "Tidak berhasil diukur"
+            field("Latensi", lat_str)
+            field("Kecepatan", spd_str)
 
     # Overall Summary
     valid_latencies = [r["latency_ms"] for r in results if r["latency_ms"] is not None]
@@ -118,13 +119,13 @@ def run_speedtest(verbose_ui: bool = True) -> dict[str, Any]:
     max_speed_mbps = max(valid_speeds) if valid_speeds else 0.0
 
     if verbose_ui:
-        sys.stdout.write("\n=== RINGKASAN SPEEDTEST ===\n")
+        section("RINGKASAN SPEEDTEST")
         if avg_latency is not None:
-            sys.stdout.write(f"  - Rata-rata Latensi : {avg_latency:.1f} ms\n")
+            field("Rata-rata latensi", f"{avg_latency:.1f} ms")
         else:
-            sys.stdout.write("  - Rata-rata Latensi : Tidak dapat dijangkau\n")
+            field("Rata-rata latensi", "Tidak dapat dijangkau")
 
-        sys.stdout.write(f"  - Kecepatan Puncak  : {max_speed_mbps:.2f} Mbps ({max_speed_mbps / 8:.2f} MB/s)\n")
+        field("Kecepatan puncak", f"{max_speed_mbps:.2f} Mbps ({max_speed_mbps / 8:.2f} MB/s)")
         if max_speed_mbps > 50:
             rating = "Sangat Cepat (Sangat baik untuk streaming 4K & transfer berkas)"
         elif max_speed_mbps > 15:
@@ -133,8 +134,8 @@ def run_speedtest(verbose_ui: bool = True) -> dict[str, Any]:
             rating = "Sedang (Cukup untuk browsing & media sosial)"
         else:
             rating = "Lambat (Mungkin mengalami penundaan saat mengunduh)"
-        sys.stdout.write(f"  - Kualitas Koneksi  : {rating}\n\n")
-        sys.stdout.flush()
+        field("Penilaian", rating)
+        print()
 
     return {
         "status": "ok",
