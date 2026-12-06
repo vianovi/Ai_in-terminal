@@ -20,6 +20,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "openai_api_key_env": "OPENAI_API_KEY",
         "gemini_api_key_env": "GEMINI_API_KEY",
     },
+    "image": {
+        "base_url": "",  # Separate 9Router endpoint; no text-provider fallback.
+        "model": "",  # Empty selects from the router's image catalog interactively.
+        "api_key_env": "NINEROUTER_KEY",
+        "timeout_seconds": 300,
+    },
     "memory": {
         "enabled": True,
         "max_chars": 900,

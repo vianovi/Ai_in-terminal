@@ -28,6 +28,11 @@ def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     subcmd = argv[0].strip().lower()
     rest = argv[1:]
 
+    if subcmd == "image":
+        from system_logic.commands.toolkit.image_command import handle as handle_image
+
+        return handle_image(rest, cfg)
+
     if subcmd == "download":
         if "--yt" in rest:
             from system_logic.commands.toolkit.youtube_command import handle as handle_youtube
