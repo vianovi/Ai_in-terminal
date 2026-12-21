@@ -6,6 +6,6 @@
 - Jangan menjalankan command yang mengirim prompt/kredensial ke API atau mengeksekusi shell/profil tanpa fixture berizin. Tes unit harus mengisolasi jaringan dan file persisten.
 - Jangan memindahkan modul secara mekanis tanpa memeriksa import dinamis `ai`/`xray`, string patch test, fish functions, dan file data lama.
 - Pisahkan perbaikan bug baseline dari refaktor struktural. Setelah setiap batch, jalankan suite penuh, typecheck, compileall, dan smoke help; pertahankan UX dan exit code.
-- Penempatan: aplikasi di `system_logic/`, unit test dan fixture di `tests/`, skrip perawatan historis di `dev_tools/archive/`, laporan historis di `docs/reports/legacy/`, panduan web dan aset relatifnya di `docs/guide/`. Jangan jalankan skrip arsip tanpa audit karena sebagian menulis source atau memanggil API.
+- Penempatan: aplikasi di `system_logic/`, unit test dan fixture di `tests/`, panduan web dan aset relatifnya di `docs/guide/`.
 - Jangan mengubah path/digests `graphify-out/` atau `.codebase-memory/` secara mekanis; cache Git-tracked tetap terlacak walaupun diabaikan untuk file baru. Tes pager di `tests/test_less_stream.py` memakai proses palsu agar discovery tetap dan tidak membuka terminal interaktif.
 - `pytest.ini` membatasi discovery ke `tests/`; tes penempatan di `tests/test_repository_layout.py` menjaga root dan aset panduan. Regenerasi indeks hanya dengan `graphify update . --no-cluster` atau provider codebase-memory; audit snapshot/backup yang dihasilkan sebelum commit.

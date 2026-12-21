@@ -37,6 +37,11 @@ from ..collectors.network import (
 )
 
 # UI components — semua visual dari render
+from .disk_report import (
+    lsblk_disks as _lsblk_disks_impl,
+    parse_smart_health as _parse_smart_health_impl,
+    run_disk_report as _run_disk_report_impl,
+)
 from .render import (
     align_columns,
     draw_ping_graph,
@@ -148,88 +153,8 @@ def run_battery_report(args: List[str]) -> int:
 # ==========================================================
 
 def run_disk_report(args: List[str]) -> int:
-    """Generate disk SMART report dengan TBW/health history."""
-    use_sudo = "--sudo" in args or "--deep" in args
-
-    ansi.print_system("STORAGE HEALTH (INTELLIGENT MODE)")
-
-    # Bug #1 fix: shutil sudah di-import di top-level
-    if not shutil.which("smartctl"):
-        ansi.print_brief_error(
-            "Butuh 'smartmontools'. Install: sudo dnf install smartmontools"
-        )
-        return 1
-
-    disks = _lsblk_disks()
-    if not disks:
-        print("Tidak ada disk fisik yang terdeteksi.")
-        return 0
-
-    if not use_sudo and os.geteuid() != 0:
-        print(
-            f"{ansi.c_yellow()}Info:{ansi.c_reset()} beberapa metrik (TBW/TBR/detail health) "
-            f"mungkin butuh sudo."
-        )
-        print(f"  Jalankan: {ansi.c_cyan()}sudo ai mon disk{ansi.c_reset()}  (untuk data lengkap)")
-
-    for d in disks:
-        name  = d.get("name", "?")
-        model = (d.get("model") or "").strip() or "-"
-        size  = d.get("size") or "-"
-        tran  = d.get("tran")  or "-"
-        dev   = f"/dev/{name}"
-
-        print(f"\n{ansi.tag(name, ansi.c_cyan())} {ansi.c_dim()}({size}, {tran}){ansi.c_reset()}")
-        print(f"  Model         : {model}")
-
-        def _sh(cmd: str) -> tuple[Any, ...]:
-            try:
-                p = subprocess.run(
-                    cmd.split(),
-                    capture_output=True,
-                    text=True,
-                    timeout=8,
-                )
-                return p.returncode, p.stdout
-            except Exception:
-                return 1, ""
-
-        codeA, outA = _sh(f"smartctl -A {dev}")
-        codeH, outH = _sh(f"smartctl -H {dev}")
-        _,     outI = _sh(f"smartctl -i {dev}")
-
-        need_priv = ("permission denied" in (outA or "").lower()) or codeA != 0
-        if need_priv and use_sudo and os.geteuid() != 0:
-            codeA, outA = _sh(f"sudo smartctl -A {dev}")
-            codeH, outH = _sh(f"sudo smartctl -H {dev}")
-            _,     outI = _sh(f"sudo smartctl -i {dev}")
-
-        if not outA and not outH:
-            print(
-                f"  Health        : {ansi.c_yellow()}N/A ⚠ {ansi.c_reset()}  "
-                f"{ansi.c_dim()}(smartctl tidak memberi output){ansi.c_reset()}"
-            )
-            continue
-
-        parsed = _parse_smart_health(outA, outH)
-
-        hc = parsed["health_color"]
-        print(f"  Health        : {hc}{parsed['health_text']}{ansi.c_reset()}")
-        print(f"  Temperature   : {parsed.get('temp_str') or 'N/A'}")
-        print(f"  Power On      : {parsed.get('power_on') or 'N/A'}")
-
-        tbw = parsed.get("tbw_gb") if parsed.get("has_tbw") else None
-        tbr = parsed.get("tbr_gb") if parsed.get("has_tbr") else None
-
-        if isinstance(tbw, (int, float)):
-            print(f"  Total Written : {float(tbw):.2f} GB")
-        else:
-            print(f"  Total Written : {ansi.c_dim()}N/A{ansi.c_reset()}")
-
-        if isinstance(tbr, (int, float)):
-            print(f"  Total Read    : {float(tbr):.2f} GB")
-
-    return 0
+    """Generate disk SMART report dengan TBW/health history dan telemetri sysfs."""
+    return _run_disk_report_impl(args)
 
 
 # ==========================================================
@@ -743,76 +668,10 @@ def _format_bitrate(bps: float) -> str:
 
 
 def _lsblk_disks() -> List[dict[str, Any]]:
-    """Get disk list via lsblk."""
-    import json
-
-    if not shutil.which("lsblk"):
-        return []
-
-    try:
-        p = subprocess.run(
-            ["lsblk", "-J", "-d", "-o", "NAME,MODEL,SIZE,TYPE,TRAN,ROTA"],
-            capture_output=True,
-            text=True,
-            timeout=3,
-        )
-        if p.returncode != 0 or not p.stdout:
-            return []
-
-        devs = json.loads(p.stdout).get("blockdevices", [])
-        res  = []
-        for x in devs:
-            if x.get("type") != "disk":
-                continue
-            name = str(x.get("name") or "")
-            if name.startswith(("loop", "zram", "sr")):
-                continue
-            res.append({
-                "name":  name,
-                "model": str(x.get("model") or "").strip(),
-                "size":  str(x.get("size")  or "").strip(),
-                "tran":  str(x.get("tran")  or "").strip(),
-                "rota":  str(x.get("rota")  or "").strip(),
-            })
-        return res
-    except Exception:
-        return []
+    """Get disk list via lsblk (delegated ke disk_report)."""
+    return _lsblk_disks_impl()
 
 
-def _parse_smart_health(smart_a: str, smart_h: str) -> dict[str, Any]:
-    """Parse smartctl output untuk health info."""
-    out: dict[str, Any] = {
-        "health_text":  "Unknown",
-        "health_color": ansi.c_dim(),
-        "health_pct":   None,
-        "temp_c":       None,
-        "temp_str":     "N/A",
-        "power_on":     "N/A",
-        "tbw_gb":       None,
-        "tbr_gb":       None,
-        "has_tbw":      False,
-        "has_tbr":      False,
-    }
-
-    # Parse temperature
-    for ln in (smart_a or "").splitlines():
-        s = ln.strip()
-        if s.startswith("Temperature:") and "Celsius" in s:
-            try:
-                for tok in s.split():
-                    if tok.lstrip("-").isdigit():
-                        out["temp_c"]   = float(tok)
-                        out["temp_str"] = f"{int(float(tok))}°C"
-                        break
-            except Exception:
-                pass
-
-    # Parse health dari -H output
-    if "PASSED" in (smart_h or ""):
-        out["health_text"]  = "PASSED"
-        out["health_color"] = ansi.c_green()
-    elif "FAILED" in (smart_h or ""):
-        out["health_text"]  = "FAILED"
-        out["health_color"] = ansi.c_red()
-
-    return out
+def _parse_smart_health(smart_a: str, smart_h: str, smart_i: str = "") -> dict[str, Any]:
+    """Parse smartctl text output untuk health info (delegated ke disk_report)."""
+    return _parse_smart_health_impl(smart_a, smart_h, smart_i)

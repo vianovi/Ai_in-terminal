@@ -96,7 +96,7 @@ def _print_help() -> None:
     print("  ai mon live [--interval N] [--compact] [--target HOST] [--no-disks] [--maxwidth N]")
     print("  ai mon sensors")
     print("  ai mon batt  [--list|--history] [--pick] [--compare YYYY-MM-DD]")
-    print("  ai mon disk  [--sudo|--deep] [--only DEV]")
+    print("  ai mon disk  [--sudo|--deep] [--only DEV] [--history] [--compare YYYY-MM-DD] [--json]")
     print("  ai mon net   [target]")
     print("  ai mon net live [target] [--interval N] [--window N]")
     print()
