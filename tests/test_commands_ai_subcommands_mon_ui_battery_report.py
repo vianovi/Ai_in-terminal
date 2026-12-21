@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import io
+import json
+import sqlite3
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import system_logic.commands.ai.subcommands.mon.collectors.hardware as mon_hw
+import system_logic.commands.ai.subcommands.mon.storage as mon_storage
+import system_logic.commands.ai.subcommands.mon.ui.battery_report as batt_report
+import system_logic.commands.ai.subcommands.mon.ui.reports as mon_reports
+
+
+def test_parse_battery_args_no_only_and_variants():
+    opts = batt_report.parse_battery_args(["--sudo", "--json"])
+    assert opts.error is None
+    assert opts.use_sudo is True
+    assert opts.as_json is True
+
+    opts_h = batt_report.parse_battery_args(["--history", "--compare", "7"])
+    assert opts_h.error is None and opts_h.show_history is True and opts_h.compare_days == 7
+
+    opts_rng = batt_report.parse_battery_args(["--compare", "2026-02-01", "2025-12-28"])
+    assert opts_rng.error is None and opts_rng.show_history is True
+    assert opts_rng.compare_date == "2025-12-28" and opts_rng.compare_end_date == "2026-02-01"
+
+    opts_full = batt_report.parse_battery_args(["--history", "--full"])
+    assert opts_full.error is None and opts_full.full_history is True
+
+    # Tidak ada flag --only pada battery
+    assert batt_report.parse_battery_args(["--only", "BAT0"]).error is not None
+    assert batt_report.parse_battery_args(["--full", "--compare", "5"]).error is not None
+    assert batt_report.parse_battery_args(["-h"]).show_help is True
+
+
+def test_power_reader_reads_enriched_sysfs_fields(tmp_path: Path):
+    batt = tmp_path / "BAT0"
+    batt.mkdir()
+    (batt / "model_name").write_text("ASUS Battery\n")
+    (batt / "manufacturer").write_text("ASUSTeK\n")
+    (batt / "technology").write_text("Li-ion\n")
+    (batt / "energy_full").write_text("32000000\n")
+    (batt / "energy_full_design").write_text("42000000\n")
+    (batt / "energy_now").write_text("24000000\n")
+    (batt / "cycle_count").write_text("412\n")
+    (batt / "charge_control_end_threshold").write_text("80\n")
+    (batt / "voltage_min_design").write_text("11550000\n")
+    (batt / "status").write_text("Discharging\n")
+    (batt / "voltage_now").write_text("11800000\n")
+    (batt / "power_now").write_text("7500000\n")
+
+    pr = mon_hw.PowerReader()
+    pr._batt_path = batt
+    pr._ac_path = None
+
+    cap = pr.read_capacity_health()
+    assert cap["ok"] is True
+    assert cap["manufacturer"] == "ASUSTeK"
+    assert cap["technology"] == "Li-ion"
+    assert cap["cycle_int"] == 412
+    assert cap["charge_limit_pct"] == 80
+    assert cap["voltage_design"] == 11.55
+
+    live = pr.read()
+    assert live["ok"] is True
+    assert live["energy_now_wh"] == 24.0
+    assert live["battery_direction"] == "out"
+
+
+def test_evaluate_battery_diagnostic_levels():
+    diag_ok = batt_report.evaluate_battery_diagnostic(
+        {"ok": True, "health_pct": 85.0, "cycle_int": 150, "charge_limit_pct": 80},
+        {"ok": True, "percent": 72, "plugged": True},
+    )
+    assert diag_ok.status == "HEALTHY"
+    assert any("80%" in n for n in diag_ok.notes)
+
+    diag_crit = batt_report.evaluate_battery_diagnostic(
+        {"ok": True, "health_pct": 45.0, "cycle_int": 900},
+        {"ok": True, "percent": 10, "plugged": False},
+    )
+    assert diag_crit.status == "CRITICAL"
+    assert len(diag_crit.alerts) >= 3
+
+
+def test_run_battery_report_normal_records_snapshot_and_json(tmp_path: Path, monkeypatch):
+    db_path = tmp_path / "history.db"
+    lock_path = tmp_path / "history.lock"
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_DB", db_path)
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_LOCK", lock_path)
+
+    from system_logic.core.storage import init_mon_history_db
+    init_mon_history_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute(
+            "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("battery", "ASUS Battery", "health_pct", "2025-12-28", 83.83, "2025-12-28T10:00:00"),
+        )
+        conn.execute(
+            "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("battery", "ASUS Battery", "capacity_full", "2025-12-28", 35.27, "2025-12-28T10:00:00"),
+        )
+        conn.commit()
+
+    fake_pr = MagicMock()
+    fake_pr.read_capacity_health.return_value = {
+        "ok": True,
+        "model": "ASUS Battery",
+        "manufacturer": "ASUSTeK",
+        "technology": "Li-ion",
+        "serial": "",
+        "health_pct": 75.91,
+        "full": 31.93,
+        "design": 42.07,
+        "unit": "Wh",
+        "cycle": "728",
+        "cycle_int": 728,
+        "charge_limit_pct": 80,
+        "voltage_design": 11.85,
+    }
+    fake_pr.read.return_value = {
+        "ok": True,
+        "status_raw": "Charging",
+        "percent": 71,
+        "secs_left": 1800,
+        "plugged": True,
+        "watt": 3.35,
+        "volt_str": "12.23 V",
+        "amp_str": "0.274 A",
+        "batt_name": "BAT0",
+        "ac_online": True,
+        "energy_now_wh": 22.69,
+        "battery_direction": "in",
+        "battery_direction_str": "3.35 W",
+        "package_power_w": None,
+        "package_power_str": "N/A",
+        "package_power_status": "permission_denied_or_unreadable",
+    }
+
+    monkeypatch.setattr(batt_report, "PowerReader", lambda: fake_pr)
+    monkeypatch.setattr(batt_report, "load_config", lambda: {"battery": {"history_default_days": 30}})
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = mon_reports.run_battery_report([])
+    out = buf.getvalue()
+    assert rc == 0
+    assert "ASUS Battery" in out
+    assert "75.91%" in out
+    assert "728 siklus" in out
+    assert "TIME TRAVEL" in out
+    assert "++" not in out
+    assert "83.83%" in out
+
+    # Pastikan snapshot hari ini tercatat ke SQLite
+    with sqlite3.connect(str(db_path)) as conn:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM metrics WHERE category='battery' AND item_id='ASUS Battery'"
+        ).fetchone()[0]
+    assert cnt >= 4
+
+    # Cek mode JSON + help + invalid arg
+    buf_j = io.StringIO()
+    with redirect_stdout(buf_j):
+        rc_j = mon_reports.run_battery_report(["--json"])
+    assert rc_j == 0
+    jdata = json.loads(buf_j.getvalue())
+    assert jdata["ok"] is True and jdata["item_id"] == "ASUS Battery"
+
+    assert mon_reports.run_battery_report(["--help"]) == 0
+    assert mon_reports.run_battery_report(["--only", "BAT0"]) == 2

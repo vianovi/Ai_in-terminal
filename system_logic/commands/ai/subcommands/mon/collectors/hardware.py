@@ -193,17 +193,30 @@ class PowerReader:
         cycle_raw = self._sysfs_text(batt / "cycle_count")
         cycle = cycle_raw if cycle_raw and cycle_raw.isdigit() else None
 
-        # Model name
+        # Model name & extra identity/threshold metadata
         model = self._sysfs_text(batt / "model_name") or batt.name
+        manufacturer = self._sysfs_text(batt / "manufacturer") or ""
+        technology = self._sysfs_text(batt / "technology") or ""
+        serial = (self._sysfs_text(batt / "serial_number") or "").strip()
+        limit_raw = self._sysfs_text(batt / "charge_control_end_threshold")
+        charge_limit_pct = int(limit_raw) if (limit_raw and limit_raw.isdigit()) else None
+        vmin_uv = self._sysfs_float(batt / "voltage_min_design")
+        voltage_design = round(float(vmin_uv) / 1_000_000.0, 2) if vmin_uv is not None else None
 
         return {
             "ok": True,
             "model": model,
+            "manufacturer": manufacturer,
+            "technology": technology,
+            "serial": serial,
             "health_pct": health_pct,
             "full": round(full, 2),
             "design": round(design, 2),
             "unit": unit,
             "cycle": cycle,
+            "cycle_int": int(cycle) if cycle is not None else None,
+            "charge_limit_pct": charge_limit_pct,
+            "voltage_design": voltage_design,
         }
 
     def read(self) -> Dict[str, Any]:
@@ -290,6 +303,11 @@ class PowerReader:
         v_uv = self._sysfs_float(batt / "voltage_now")
         if v_uv is not None:
             res["volt"] = round(float(v_uv) / 1e6, 3)
+
+        # Energy / charge remaining
+        e_uwh = self._sysfs_float(batt / "energy_now")
+        if e_uwh is not None:
+            res["energy_now_wh"] = round(float(e_uwh) / 1_000_000.0, 2)
 
         # Power (watt)
         p_uw = None

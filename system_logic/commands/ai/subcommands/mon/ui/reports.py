@@ -37,6 +37,7 @@ from ..collectors.network import (
 )
 
 # UI components — semua visual dari render
+from .battery_report import run_battery_report as _run_battery_report_impl
 from .disk_report import (
     lsblk_disks as _lsblk_disks_impl,
     parse_smart_health as _parse_smart_health_impl,
@@ -54,98 +55,8 @@ from .render import (
 # ==========================================================
 
 def run_battery_report(args: List[str]) -> int:
-    """Generate battery health report dengan history."""
-    ansi.print_system("BATTERY INTELLIGENCE (HISTORY + HEALTH)")
-
-    pr  = PowerReader()
-    cap = pr.read_capacity_health()
-    live = pr.read()
-    # RAPL needs two cumulative-energy samples to calculate watts.
-    if live.get("package_power_w") is None:
-        time.sleep(0.1)
-        live = pr.read()
-
-    if not cap.get("ok") and not live.get("ok"):
-        print("Sensor baterai tidak ditemukan.")
-        return 0
-
-    model    = cap.get("model") or live.get("batt_name") or "BAT"
-    model_id = str(model)
-
-    print(f"\n{ansi.tag(model_id, ansi.c_cyan())}")
-
-    # Main health summary
-    if cap.get("ok"):
-        health = float(cap["health_pct"])
-        full   = float(cap["full"])
-        design = float(cap["design"])
-        unit   = str(cap["unit"])
-        cyc    = str(cap.get("cycle") or "?")
-
-        col = (
-            ansi.c_green()  if health >= 80 else
-            ansi.c_yellow() if health >= 60 else
-            ansi.c_red()
-        )
-        print(f"  Health        : {col}{health:.2f}%{ansi.c_reset()}  "
-              f"{ansi.c_dim()}(usable vs design){ansi.c_reset()}")
-        print(f"  Capacity      : {full:.2f}/{design:.2f} {unit}   Cycles: {cyc}")
-
-        print(f"  {ansi.c_bold()}[ TIME TRAVEL ]{ansi.c_reset()}")
-
-        base_h = get_comparison_text(
-            "battery", model_id, "health_pct", round(health, 2), "%", window_months=30
-        )
-        base_c = get_comparison_text(
-            "battery", model_id, "capacity_full", round(full, 2), unit, window_months=30
-        )
-
-        print(f"  • Health      : {base_h if base_h else '-'}")
-        print(f"  • Capacity    : {base_c if base_c else '-'}")
-
-        dates_h = list_metric_dates("battery", model_id, "health_pct")
-        if dates_h:
-            print(
-                f"  {ansi.c_dim()}Tracking: {len(dates_h)} snapshots "
-                f"({dates_h[0]} -> {dates_h[-1]}){ansi.c_reset()}"
-            )
-
-    else:
-        print(
-            f"  {ansi.c_yellow()}Info:{ansi.c_reset()} kapasitas/design tidak tersedia "
-            f"di sysfs, hanya tampilkan live-power."
-        )
-
-    # Live power
-    if live.get("ok"):
-        pct  = live.get("percent")
-        st   = str(live.get("status_raw") or "Unknown")
-        w    = live.get("watt_str")
-        v    = live.get("volt_str")
-        a    = live.get("amp_str")
-        pct_txt = f"{pct}%" if isinstance(pct, int) else "?"
-        ac_online = live.get("ac_online")
-        adapter_txt = "ONLINE" if ac_online is True else "OFFLINE" if ac_online is False else "N/A"
-
-        print(f"\n  {ansi.c_bold()}[ LIVE POWER ]{ansi.c_reset()}")
-        print(f"  Level         : {pct_txt}   Adapter: {adapter_txt}   Status: {st}")
-        direction = str(live.get("battery_direction") or "unknown")
-        direction_label = {
-            "in": "Battery input",
-            "out": "Battery output",
-            "hold": "Battery hold",
-        }.get(direction, "Battery flow")
-        direction_w = live.get("battery_direction_str") or "N/A"
-        print(f"  {direction_label:<15}: {ansi.c_yellow()}{direction_w}{ansi.c_reset()} @ {v} | {a}")
-        print(f"  Battery flow  : {ansi.c_dim()}{w}{ansi.c_reset()}")
-        pkg = live.get("package_power_str") or "N/A"
-        if live.get("package_power_status") == "permission_denied_or_unreadable":
-            pkg = "N/A (run as root)"
-        elif live.get("package_power_status") == "sampling":
-            pkg = "N/A (sampling)"
-        print(f"  CPU package   : {ansi.c_cyan()}{pkg}{ansi.c_reset()}")
-
-    return 0
+    """Generate battery health report dengan history dan live power intelligence."""
+    return _run_battery_report_impl(args)
 
 
 # ==========================================================

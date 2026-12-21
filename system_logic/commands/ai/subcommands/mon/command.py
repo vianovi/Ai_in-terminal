@@ -95,7 +95,7 @@ def _print_help() -> None:
     print(f"{ansi.c_bold()}USAGE{ansi.c_reset()}")
     print("  ai mon live [--interval N] [--compact] [--target HOST] [--no-disks] [--maxwidth N]")
     print("  ai mon sensors")
-    print("  ai mon batt  [--list|--history] [--pick] [--compare YYYY-MM-DD]")
+    print("  ai mon batt  [--history] [--compare TARGET] [--full] [--sudo] [--json]")
     print("  ai mon disk  [--sudo|--deep] [--only DEV] [--history] [--compare TARGET] [--full] [--json]")
     print("  ai mon net   [target]")
     print("  ai mon net live [target] [--interval N] [--window N]")
