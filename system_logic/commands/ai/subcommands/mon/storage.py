@@ -124,6 +124,14 @@ def list_metric_dates(category: str, item_id: str, metric: str) -> list[str]:
     return list_metric_dates_sql(MON_HISTORY_DB, category, item_id, metric)
 
 
+def get_category_metrics(category: str) -> dict[str, dict[str, dict[str, float]]]:
+    """Ambil seluruh metrik pada satu kategori: {item_id: {metric: {date: value}}}."""
+    _ensure_db_initialized()
+    all_data = get_all_metrics_sql(MON_HISTORY_DB)
+    cat_data = all_data.get(category)
+    return cat_data if isinstance(cat_data, dict) else {}
+
+
 # ==========================================================
 # TIME TRAVEL & COMPARISON LOGIC
 # ==========================================================
@@ -276,7 +284,7 @@ def get_comparison_text(
 
     icon = "⚪"
     if diff > 0:
-        icon = "📈+"
+        icon = "📈"
     elif diff < 0:
         icon = "📉"
 

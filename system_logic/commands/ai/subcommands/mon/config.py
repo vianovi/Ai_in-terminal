@@ -111,6 +111,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ping_interval":              2.0,
         "disk_history_window_months": 30,
     },
+
+    "disk": {
+        "use_serial_id":         True,
+        "history_window_months": 30,
+        "known_devices":         {},
+    },
 }
 
 
@@ -207,3 +213,45 @@ def get_nested(data: dict[str, Any], keys: list[Any], default: Any = None) -> An
         else:
             return default
     return curr
+
+
+def register_known_disk(
+    item_id: str,
+    *,
+    model: str = "",
+    serial: str = "",
+    dev_name: str = "",
+) -> bool:
+    """Simpan identitas disk (model + serial) ke mon_config.json bila ada perubahan."""
+    if not item_id:
+        return False
+    cfg = load_config()
+    disk_cfg = cfg.setdefault("disk", {})
+    if not isinstance(disk_cfg, dict):
+        disk_cfg = {}
+        cfg["disk"] = disk_cfg
+    known = disk_cfg.setdefault("known_devices", {})
+    if not isinstance(known, dict):
+        known = {}
+        disk_cfg["known_devices"] = known
+
+    entry: dict[str, str] = {}
+    if model:
+        entry["model"] = model
+    if serial:
+        entry["serial"] = serial
+    if dev_name:
+        entry["last_dev"] = dev_name
+
+    if not entry:
+        return False
+
+    existing = known.get(item_id)
+    if isinstance(existing, dict) and all(existing.get(k) == v for k, v in entry.items()):
+        return False
+
+    merged_entry = dict(existing) if isinstance(existing, dict) else {}
+    merged_entry.update(entry)
+    known[item_id] = merged_entry
+    save_config(cfg)
+    return True
