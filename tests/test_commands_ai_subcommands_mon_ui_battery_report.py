@@ -225,6 +225,9 @@ def test_run_battery_history_compare_full_and_json(tmp_path: Path, monkeypatch):
     assert "Kesimpulan" in out_def
     assert "No  Tanggal" in out_def
     assert "Riwayat (15 terbaru)" in out_def
+    assert "dari 21 hari tersimpan" in out_def
+    assert "%/hari" in out_def
+    assert "mWh/hari" in out_def
 
     # 2. --compare rentang 2 tanggal
     buf_rng = io.StringIO()

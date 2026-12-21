@@ -1538,7 +1538,7 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
         print(f"  {ansi.c_dim()}Belum ada snapshot historis untuk disk ini. Jalankan `ai mon disk --sudo` untuk mulai merekam.{ansi.c_reset()}")
         return
 
-    print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} snapshots ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
+    print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} hari tersimpan di DB ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
     if not full_mode:
         insight = _history_insight_line(entry)
         if insight:
@@ -1565,7 +1565,12 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
 
     rows = entry["rows"]
     if rows:
-        title = f"Semua Riwayat ({len(rows)} snapshot):" if full_mode else f"Riwayat ({len(rows)} terbaru):"
+        if full_mode:
+            title = f"Semua Riwayat ({len(rows)} snapshot):"
+        elif len(dates) > len(rows):
+            title = f"Riwayat ({len(rows)} terbaru) · dari {len(dates)} hari tersimpan (semua: --full):"
+        else:
+            title = f"Riwayat ({len(rows)} terbaru):"
         num_w = max(4, len(str(len(rows))) + 2)
         print(f"  {ansi.c_bold()}{title}{ansi.c_reset()}")
         print(f"    {ansi.c_dim()}{'No':<{num_w}}{'Tanggal':<12}{'TBW':<13}{'TBR':<13}{'Umur':<8}{'POH':<18}{'Suhu'}{ansi.c_reset()}")

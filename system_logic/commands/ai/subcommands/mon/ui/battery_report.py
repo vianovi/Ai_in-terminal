@@ -265,10 +265,14 @@ def _format_delta_line(metric: str, delta: dict[str, Any], *, unit: str = "%") -
         return f"{lat_s} {ansi.c_dim()}[{delta['latest_date']}] (baru 1 snapshot){ansi.c_reset()}"
 
     diff_val = float(delta["diff"])
-    days_txt = f"{delta['span_days']} hari"
+    span_days = int(delta.get("span_days") or 0)
+    days_txt = f"{span_days} hari"
+    rate_txt = ""
     if metric == "cycle_count":
         diff_s = f"{int(round(diff_val)):+,}x"
         emo, dcol = ("🔄", ansi.c_cyan()) if diff_val > 0 else ("⚪", ansi.c_dim())
+        if span_days > 0 and diff_val != 0:
+            rate_txt = f" · ~{diff_val / span_days:.2f} siklus/hari"
     elif diff_val <= -5.0:
         diff_s = f"{diff_val:+.2f}{unit}"
         emo, dcol = "📉", ansi.c_red()
@@ -282,10 +286,20 @@ def _format_delta_line(metric: str, delta: dict[str, Any], *, unit: str = "%") -
         diff_s = f"{diff_val:+.2f}{unit}"
         emo, dcol = "🟢", ansi.c_green()
 
+    if span_days > 0:
+        per_day = diff_val / span_days
+        if metric == "health_pct":
+            rate_txt = f" · {dcol}~{per_day:+.3f}%/hari{ansi.c_reset()}"
+        elif metric == "capacity_full":
+            if abs(per_day) < 0.1 and unit.strip() == "Wh":
+                rate_txt = f" · {dcol}~{per_day * 1000.0:+.1f} mWh/hari{ansi.c_reset()}"
+            else:
+                rate_txt = f" · {dcol}~{per_day:+.2f}{unit}/hari{ansi.c_reset()}"
+
     return (
         f"{ref_s} {ansi.c_dim()}[{delta['ref_date']}]{ansi.c_reset()} -> "
         f"{lat_s} {ansi.c_dim()}[{delta['latest_date']}]{ansi.c_reset()} "
-        f"({emo} {dcol}{diff_s}{ansi.c_reset()} / {days_txt})"
+        f"({emo} {dcol}{diff_s}{ansi.c_reset()} / {days_txt}{rate_txt})"
     )
 
 
@@ -492,7 +506,7 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
         print(f"  {ansi.c_dim()}Belum ada snapshot historis untuk baterai ini. Jalankan `ai mon batt` untuk mulai merekam.{ansi.c_reset()}")
         return
 
-    print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} snapshots ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
+    print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} hari tersimpan di DB ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
     if not full_mode:
         insight = _battery_history_insight(entry)
         if insight:
@@ -517,7 +531,12 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
 
     rows = entry["rows"]
     if rows:
-        title = f"Semua Riwayat ({len(rows)} snapshot):" if full_mode else f"Riwayat ({len(rows)} terbaru):"
+        if full_mode:
+            title = f"Semua Riwayat ({len(rows)} snapshot):"
+        elif len(dates) > len(rows):
+            title = f"Riwayat ({len(rows)} terbaru) · dari {len(dates)} hari tersimpan (semua: --full):"
+        else:
+            title = f"Riwayat ({len(rows)} terbaru):"
         num_w = max(4, len(str(len(rows))) + 2)
         print(f"  {ansi.c_bold()}{title}{ansi.c_reset()}")
         print(f"    {ansi.c_dim()}{'No':<{num_w}}{'Tanggal':<12}{'Health':<14}{'Capacity':<14}{'Cycles'}{ansi.c_reset()}")
