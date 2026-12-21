@@ -520,6 +520,206 @@ def _read_rapl_with_sudo() -> Optional[float]:
 
 
 # ==========================================================
+# History Mode (--history, --compare, --full)
+# ==========================================================
+
+def _collect_all_dates(metrics_map: dict[str, dict[str, float]]) -> List[str]:
+    dates: set[str] = set()
+    for date_vals in metrics_map.values():
+        if isinstance(date_vals, dict):
+            dates.update(str(d) for d in date_vals.keys())
+    return sorted(dates)
+
+
+def _build_history_rows(metrics_map: dict[str, dict[str, float]], limit: Optional[int] = 15) -> List[dict[str, Any]]:
+    all_dates = _collect_all_dates(metrics_map)
+    dates = all_dates if limit is None else all_dates[-limit:]
+    rows: List[dict[str, Any]] = []
+    for dt in dates:
+        rows.append({
+            "date": dt,
+            "health_pct": metrics_map.get("health_pct", {}).get(dt),
+            "capacity_full": metrics_map.get("capacity_full", {}).get(dt),
+            "cycle_count": metrics_map.get("cycle_count", {}).get(dt),
+        })
+    return rows
+
+
+def _degradation_badge(monthly_drop_pct: float) -> tuple[str, str, str]:
+    if monthly_drop_pct <= 0.05:
+        return "🟢", ansi.c_green(), "Stabil"
+    if monthly_drop_pct < 1.0:
+        return "🟢", ansi.c_green(), f"Degradasi Ringan (-{monthly_drop_pct:.2f}%/bln)"
+    if monthly_drop_pct < 2.5:
+        return "🟡", ansi.c_yellow(), f"Degradasi Sedang (-{monthly_drop_pct:.2f}%/bln)"
+    return "🔴", ansi.c_red(), f"Degradasi Cepat (-{monthly_drop_pct:.2f}%/bln)"
+
+
+def _battery_history_insight(entry: dict[str, Any]) -> str:
+    parts: List[str] = []
+    comps = entry.get("comparisons") or {}
+    hp_comp = comps.get("health_pct")
+    if isinstance(hp_comp, dict):
+        hp_lat = float(hp_comp["latest_value"])
+        h_emo, h_col, h_lbl = _health_badge(hp_lat)
+        parts.append(f"{h_emo} {h_col}Health {hp_lat:.2f}% ({h_lbl}){ansi.c_reset()}")
+
+        span = int(hp_comp.get("span_days") or 0)
+        diff = float(hp_comp.get("diff") or 0.0)
+        if span >= 7:
+            drop_per_month = max(0.0, (-diff / span) * 30.0)
+            d_emo, d_col, d_lbl = _degradation_badge(drop_per_month)
+            parts.append(f"{d_emo} {d_col}{d_lbl}{ansi.c_reset()}")
+
+    cyc_comp = comps.get("cycle_count")
+    if isinstance(cyc_comp, dict):
+        cyc = int(round(float(cyc_comp["latest_value"])))
+        c_emo, c_col, c_lbl = _cycle_badge(cyc)
+        parts.append(f"{c_emo} {c_col}{cyc:,} siklus ({c_lbl}){ansi.c_reset()}")
+
+    if not parts and len(entry.get("dates") or []) <= 1:
+        parts.append(f"🔵 {ansi.c_cyan()}Baru 1 snapshot — jalankan lagi di hari lain untuk tren{ansi.c_reset()}")
+    return " · ".join(parts)
+
+
+def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> None:
+    item_id = entry["item_id"]
+    active = entry.get("active", False)
+    dot = "🟢" if active else "⚪"
+    status_txt = "Terdeteksi" if active else "Arsip DB"
+    col = ansi.c_green() if active else ansi.c_dim()
+    unit = entry.get("unit") or "Wh"
+
+    print(f"\n{ansi.tag(item_id, ansi.c_cyan())} {dot} {ansi.c_dim()}({col}{status_txt}{ansi.c_reset()}{ansi.c_dim()}){ansi.c_reset()}")
+    if entry.get("meta_line"):
+        print(f"  {_lbl('Identitas', 'meta')}: {ansi.c_dim()}{entry['meta_line']}{ansi.c_reset()}")
+
+    dates = entry["dates"]
+    if not dates:
+        print(f"  {ansi.c_dim()}Belum ada snapshot historis untuk baterai ini. Jalankan `ai mon batt` untuk mulai merekam.{ansi.c_reset()}")
+        return
+
+    print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} snapshots ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
+    if not full_mode:
+        insight = _battery_history_insight(entry)
+        if insight:
+            print(f"  {_lbl('Kesimpulan', 'accent')}: {insight}")
+        if entry.get("compare_label"):
+            print(f"  {_lbl('Mode Compare', 'meta')}: {ansi.c_dim()}{entry['compare_label']}{ansi.c_reset()}")
+
+        comps = entry["comparisons"]
+        if "health_pct" in comps:
+            print(f"  {_lbl('Health', 'primary')}: {_format_delta_line('health_pct', comps['health_pct'], unit='%')}")
+            prev_h = comps["health_pct"]
+            if prev_h.get("prev_date") and prev_h["prev_date"] != prev_h["ref_date"] and not entry.get("custom_range"):
+                p_diff = float(prev_h["prev_diff"])
+                print(
+                    f"  {_lbl('Snapshot Lalu', 'meta')}: {ansi.c_dim()}{prev_h['prev_value']:.2f}% [{prev_h['prev_date']}] -> "
+                    f"{prev_h['latest_value']:.2f}% ({p_diff:+.2f}% / {prev_h['prev_days']} hari){ansi.c_reset()}"
+                )
+        if "capacity_full" in comps:
+            print(f"  {_lbl('Capacity', 'primary')}: {_format_delta_line('capacity_full', comps['capacity_full'], unit=f' {unit}')}")
+        if "cycle_count" in comps:
+            print(f"  {_lbl('Cycles')}: {_format_delta_line('cycle_count', comps['cycle_count'], unit='')}")
+
+    rows = entry["rows"]
+    if rows:
+        title = f"Semua Riwayat ({len(rows)} snapshot):" if full_mode else f"Riwayat ({len(rows)} terbaru):"
+        num_w = max(4, len(str(len(rows))) + 2)
+        print(f"  {ansi.c_bold()}{title}{ansi.c_reset()}")
+        print(f"    {ansi.c_dim()}{'No':<{num_w}}{'Tanggal':<12}{'Health':<14}{'Capacity':<14}{'Cycles'}{ansi.c_reset()}")
+        for idx, r in enumerate(rows, start=1):
+            no_s = f"{ansi.c_dim()}{idx:<{num_w}}{ansi.c_reset()}"
+            if isinstance(r.get("health_pct"), (int, float)):
+                hp_val = float(r["health_pct"])
+                h_emo, h_col, _ = _health_badge(hp_val)
+                hp_plain = f"{hp_val:.2f}%"
+                hp_s = f"{h_emo} {h_col}{hp_plain:<11}{ansi.c_reset()}"
+            else:
+                hp_s = f"{'-':<14}"
+
+            if isinstance(r.get("capacity_full"), (int, float)):
+                cap_plain = f"{float(r['capacity_full']):.2f} {unit}"
+                cap_s = f"{cap_plain:<14}"
+            else:
+                cap_s = f"{'-':<14}"
+
+            cyc_s = f"{int(round(float(r['cycle_count']))):,}x" if isinstance(r.get("cycle_count"), (int, float)) else "-"
+            print(f"    {no_s}{r['date']:<12}{hp_s}{cap_s}{cyc_s}")
+
+
+def _run_history_mode(opts: BatteryReportOptions, cfg: dict[str, Any]) -> int:
+    """Mode khusus `--history`: tanpa sudo, fokus riwayat & perbandingan historis baterai."""
+    default_days = int(get_nested(cfg, ["battery", "history_default_days"], 30) or 30)
+    pr = PowerReader()
+    cap = pr.read_capacity_health()
+    live_model = str(cap.get("model") or "") if cap.get("ok") else ""
+    live_unit = str(cap.get("unit") or "Wh") if cap.get("ok") else "Wh"
+    meta_bits = [b for b in (str(cap.get("manufacturer") or ""), str(cap.get("technology") or "")) if b] if cap.get("ok") else []
+    if cap.get("ok") and cap.get("design"):
+        meta_bits.append(f"Desain {float(cap['design']):.2f} {live_unit}")
+    live_meta = " · ".join(meta_bits)
+
+    db_batt = get_category_metrics("battery")
+    if live_model and live_model not in db_batt:
+        db_batt = dict(db_batt)
+        db_batt[live_model] = {}
+
+    if opts.compare_date and opts.compare_end_date:
+        compare_label = f"{opts.compare_date} vs {opts.compare_end_date}"
+    elif opts.compare_date:
+        compare_label = f"vs {opts.compare_date}"
+    elif opts.compare_days is not None:
+        compare_label = f"{opts.compare_days} hari terakhir (fallback data terlama)"
+    else:
+        compare_label = f"{default_days} hari terakhir (default · fallback data terlama)"
+
+    rendered_entries: List[dict[str, Any]] = []
+    for item_id, item_metrics in sorted(db_batt.items()):
+        all_dates = _collect_all_dates(item_metrics)
+        comps: dict[str, dict[str, Any]] = {}
+        if not opts.full_history:
+            for mname in ("health_pct", "capacity_full", "cycle_count"):
+                d_info = _compute_metric_delta(
+                    item_metrics.get(mname, {}),
+                    compare_date=opts.compare_date,
+                    compare_end_date=opts.compare_end_date,
+                    compare_days=opts.compare_days,
+                    default_days=default_days,
+                )
+                if d_info:
+                    comps[mname] = d_info
+
+        is_active = bool(live_model and item_id == live_model)
+        rendered_entries.append({
+            "item_id": item_id,
+            "active": is_active,
+            "unit": live_unit if is_active else "Wh",
+            "meta_line": live_meta if is_active else "",
+            "dates": all_dates,
+            "compare_label": "" if opts.full_history else compare_label,
+            "custom_range": bool(opts.compare_date and opts.compare_end_date),
+            "comparisons": comps,
+            "rows": _build_history_rows(item_metrics, limit=None if opts.full_history else 15),
+        })
+
+    if opts.as_json:
+        print(json.dumps({"mode": "history", "full": opts.full_history, "batteries": rendered_entries}, indent=2, ensure_ascii=False))
+        return 0
+
+    header_title = "BATTERY HISTORY (FULL DUMP)" if opts.full_history else "BATTERY HISTORY (COMPARE & TREND)"
+    ansi.print_system(header_title)
+    if not rendered_entries:
+        print("Belum ada data baterai atau riwayat historis yang tersimpan.")
+        return 0
+
+    for entry in rendered_entries:
+        _render_history_block(entry, full_mode=opts.full_history)
+    print()
+    return 0
+
+
+# ==========================================================
 # Entry Point & Normal Rendering
 # ==========================================================
 
@@ -540,9 +740,7 @@ def run_battery_report(args: List[str]) -> int:
     window_days = int(get_nested(cfg, ["battery", "history_default_days"], 30) or 30)
 
     if opts.show_history:
-        ansi.print_system("BATTERY HISTORY (COMPARE & TREND)")
-        print("Mode history baterai siap dilanjutkan di milestone 2.")
-        return 0
+        return _run_history_mode(opts, cfg)
 
     pr = PowerReader()
     cap = pr.read_capacity_health()

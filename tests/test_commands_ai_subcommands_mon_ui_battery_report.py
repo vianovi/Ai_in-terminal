@@ -171,3 +171,101 @@ def test_run_battery_report_normal_records_snapshot_and_json(tmp_path: Path, mon
 
     assert mon_reports.run_battery_report(["--help"]) == 0
     assert mon_reports.run_battery_report(["--only", "BAT0"]) == 2
+
+
+def test_run_battery_history_compare_full_and_json(tmp_path: Path, monkeypatch):
+    db_path = tmp_path / "history.db"
+    lock_path = tmp_path / "history.lock"
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_DB", db_path)
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_LOCK", lock_path)
+
+    from system_logic.core.storage import init_mon_history_db
+    init_mon_history_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        for day in range(1, 21):
+            dt = f"2026-11-{day:02d}"
+            conn.execute(
+                "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                ("battery", "ASUS Battery", "health_pct", dt, round(80.0 - day * 0.1, 2), f"{dt}T10:00:00"),
+            )
+            conn.execute(
+                "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                ("battery", "ASUS Battery", "capacity_full", dt, round(33.6 - day * 0.04, 2), f"{dt}T10:00:00"),
+            )
+        conn.execute(
+            "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("battery", "ASUS Battery", "health_pct", "2026-12-21", 75.91, "2026-12-21T10:00:00"),
+        )
+        conn.execute(
+            "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("battery", "ASUS Battery", "capacity_full", "2026-12-21", 31.93, "2026-12-21T10:00:00"),
+        )
+        conn.commit()
+
+    fake_pr = MagicMock()
+    fake_pr.read_capacity_health.return_value = {
+        "ok": True,
+        "model": "ASUS Battery",
+        "manufacturer": "ASUSTeK",
+        "technology": "Li-ion",
+        "design": 42.07,
+        "unit": "Wh",
+    }
+    monkeypatch.setattr(batt_report, "PowerReader", lambda: fake_pr)
+    monkeypatch.setattr(batt_report, "load_config", lambda: {"battery": {"history_default_days": 30}})
+
+    # 1. Default --history (30 hari) tanpa live power clutter
+    buf_def = io.StringIO()
+    with redirect_stdout(buf_def):
+        rc_def = mon_reports.run_battery_report(["--history"])
+    out_def = buf_def.getvalue()
+    assert rc_def == 0
+    assert "BATTERY HISTORY" in out_def
+    assert "LIVE POWER" not in out_def
+    assert "Kesimpulan" in out_def
+    assert "No  Tanggal" in out_def
+    assert "Riwayat (15 terbaru)" in out_def
+
+    # 2. --compare rentang 2 tanggal
+    buf_rng = io.StringIO()
+    with redirect_stdout(buf_rng):
+        rc_rng = mon_reports.run_battery_report(["--history", "--compare", "2026-11-01", "2026-11-11"])
+    out_rng = buf_rng.getvalue()
+    assert rc_rng == 0
+    assert "2026-11-01 vs 2026-11-11" in out_rng
+    assert "-1.00%" in out_rng
+
+    # 3. --full tanpa compare & tampilkan seluruh 21 baris
+    buf_full = io.StringIO()
+    with redirect_stdout(buf_full):
+        rc_full = mon_reports.run_battery_report(["--history", "--full"])
+    out_full = buf_full.getvalue()
+    assert rc_full == 0
+    assert "FULL DUMP" in out_full
+    assert "Semua Riwayat (21 snapshot)" in out_full
+    assert "21  2026-12-21" in out_full
+    assert "Mode Compare" not in out_full
+
+    # 4. --history --json
+    buf_j = io.StringIO()
+    with redirect_stdout(buf_j):
+        rc_j = mon_reports.run_battery_report(["--history", "--json"])
+    assert rc_j == 0
+    jdata = json.loads(buf_j.getvalue())
+    assert jdata["mode"] == "history"
+    assert jdata["batteries"][0]["item_id"] == "ASUS Battery"
+
+
+def test_battery_delta_days_and_fallback():
+    from datetime import date, timedelta
+    today = date.today()
+    d_6 = (today - timedelta(days=6)).isoformat()
+    d_2 = (today - timedelta(days=2)).isoformat()
+    d_0 = today.isoformat()
+
+    res_5 = batt_report._compute_metric_delta({d_6: 80.0, d_2: 79.0, d_0: 78.0}, compare_date=None, compare_days=5)
+    assert res_5 is not None and res_5["ref_date"] == d_6 and res_5["diff"] == -2.0
+
+    # Belum ada 30 hari -> fallback data terlama (d_6)
+    res_30 = batt_report._compute_metric_delta({d_6: 80.0, d_2: 79.0, d_0: 78.0}, compare_date=None, default_days=30)
+    assert res_30 is not None and res_30["ref_date"] == d_6 and res_30["diff"] == -2.0
