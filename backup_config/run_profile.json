@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "name": "check_env",
+      "description": "Dynamic dev environment check: tool versions + all installed packages.",
+      "requires": {
+        "commands": ["bash"]
+      },
+      "steps": [
+        {
+          "title": "Python Version",
+          "cmd": "python3 --version 2>/dev/null || echo 'Python3: not found'",
+          "risk": "low"
+        },
+        {
+          "title": "Git Version",
+          "cmd": "git --version 2>/dev/null || echo 'Git: not found'",
+          "risk": "low"
+        },
+        {
+          "title": "GitHub CLI Version",
+          "cmd": "gh --version 2>/dev/null | head -1 || echo 'gh: not found'",
+          "risk": "low"
+        },
+        {
+          "title": "PHP Version",
+          "cmd": "php --version 2>/dev/null | head -1 || echo 'PHP: not found'",
+          "risk": "low"
+        },
+        {
+          "title": "Other Dev Tools",
+          "cmd": "bash -lc 'for cmd in node npm docker code yt-dlp ffmpeg curl wget; do printf \"%-12s: \" $cmd; $cmd --version 2>/dev/null | head -1 || echo \"not found\"; done'",
+          "risk": "low"
+        },
+        {
+          "title": "Flatpak Installed Apps",
+          "cmd": "flatpak list --app --columns=name,application,version 2>/dev/null || echo 'Flatpak: not found'",
+          "risk": "low"
+        },
+        {
+          "title": "DNF Installed (User-relevant)",
+          "cmd": "bash -lc 'rpm -qa --qf \"%{NAME} %{VERSION}\\n\" | sort | grep -Ev \"^(lib|glib|gtk|qt|kf|kwin|plasma|polkit|gdk|pango|harfbuzz|fontconfig|dbus|xorg|mesa|vulkan|llvm|gcc|glibc|bash|coreutils|systemd|kernel|python3-libs)\" | column -t'",
+          "risk": "low"
+        }
+      ]
+    },
+
+    {
+      "name": "daily_start",
+      "description": "SMART daily workflow: pilih mode Full atau Compact sebelum launch apps.",
+      "requires": {
+        "os": ["fedora", "linux"],
+        "commands": [
+          "pgrep", "bash", "brave-browser", "firefox", "dolphin",
+          "Discord", "konsole", "easyeffects", "flatpak",
+          "systemsettings", "gtk-launch"
+        ],
+        "network": false
+      },
+      "prompts": {
+        "mode": "Mode startup? [full = semua apps | compact = Brave, Firefox, Dolphin saja]"
+      },
+      "vars": {
+        "delay": "0.25",
+        "mode": "full",
+        "brave_proc": "brave",
+        "brave_cmd": "brave-browser",
+        "firefox_proc": "firefox",
+        "firefox_cmd": "firefox",
+        "dolphin_proc": "dolphin",
+        "dolphin_cmd": "dolphin",
+        "chromium_proc": "chromium",
+        "chromium_cmd": "flatpak run org.chromium.Chromium",
+        "youtube_desktop": "brave-agimnkijcaahngcdmfeangaknmldooml-Default",
+        "Discord_proc": "Discord",
+        "Discord_cmd": "Discord",
+        "konsole_proc": "konsole",
+        "konsole_cmd": "konsole",
+        "easyeffects_proc": "easyeffects",
+        "easyeffects_cmd": "easyeffects",
+        "systemsettings_proc": "systemsettings",
+        "systemsettings_cmd": "systemsettings"
+      },
+      "steps": [
+        {
+          "title": "Brave Browser",
+          "cmd": "bash -lc 'pgrep -x {{brave_proc}} >/dev/null || (echo \"-> launching Brave\" && setsid -f {{brave_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "Firefox",
+          "cmd": "bash -lc 'pgrep -x {{firefox_proc}} >/dev/null || (echo \"-> launching Firefox\" && setsid -f {{firefox_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "Dolphin File Manager",
+          "cmd": "bash -lc 'pgrep -x {{dolphin_proc}} >/dev/null || (echo \"-> launching Dolphin\" && setsid -f {{dolphin_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "Chromium (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; pgrep -f \"/app/chromium/chrome\" >/dev/null && echo \"-> Chromium already running\" || (echo \"-> launching Chromium\" && setsid -f flatpak run org.chromium.Chromium >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "YouTube App / Brave PWA (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; echo \"-> launching YouTube App\" && setsid -f gtk-launch {{youtube_desktop}} >/dev/null 2>&1; sleep {{delay}}'",
+          "risk": "low",
+          "ignore_fail": true
+        },
+        {
+          "title": "EasyEffects (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; pgrep -x {{easyeffects_proc}} >/dev/null || (echo \"-> launching EasyEffects\" && setsid -f {{easyeffects_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "Discord (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; pgrep -x {{Discord_proc}} >/dev/null || (echo \"-> launching Discord\" && setsid -f {{Discord_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "Konsole (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; pgrep -x {{konsole_proc}} >/dev/null || (echo \"-> launching Konsole\" && setsid -f {{konsole_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low"
+        },
+        {
+          "title": "System Settings (Full only)",
+          "cmd": "bash -lc '[[ \"{{mode}}\" != \"full\" ]] && echo \"-> Skipped (compact mode)\" && exit 0; pgrep -x {{systemsettings_proc}} >/dev/null || (echo \"-> launching System Settings\" && setsid -f {{systemsettings_cmd}} >/dev/null 2>&1); sleep {{delay}}'",
+          "risk": "low",
+          "ignore_fail": true
+        }
+      ]
+    },
+
+    {
+      "name": "backup_config",
+      "description": "Backup folder-folder penting dari partisi root ke /home sebagai safeguard kalau sistem rusak.",
+      "requires": {
+        "commands": ["bash", "tar", "date", "sudo"]
+      },
+      "vars": {
+        "backup_dir": "/home/silinux/Backups/system",
+        "timestamp": "$(date +%Y%m%d_%H%M%S)"
+      },
+      "steps": [
+        {
+          "title": "Buat direktori backup",
+          "cmd": "mkdir -p {{backup_dir}}",
+          "risk": "low"
+        },
+        {
+          "title": "Backup /etc (system config)",
+          "cmd": "sudo tar -czf {{backup_dir}}/etc_{{timestamp}}.tar.gz /etc 2>/dev/null && echo '✅ /etc backed up'",
+          "risk": "medium",
+          "confirm": true
+        },
+        {
+          "title": "Backup /boot (grub & kernel config)",
+          "cmd": "sudo tar -czf {{backup_dir}}/boot_{{timestamp}}.tar.gz /boot 2>/dev/null && echo '✅ /boot backed up'",
+          "risk": "medium",
+          "confirm": true,
+          "ignore_fail": true
+        },
+        {
+          "title": "Backup ~/.config (user app configs)",
+          "cmd": "tar -czf {{backup_dir}}/user_config_{{timestamp}}.tar.gz -C ~ .config 2>/dev/null && echo '✅ ~/.config backed up'",
+          "risk": "low",
+          "ignore_fail": true
+        },
+        {
+          "title": "Backup ~/.ssh (keys & config)",
+          "cmd": "tar -czf {{backup_dir}}/ssh_{{timestamp}}.tar.gz -C ~ .ssh 2>/dev/null && echo '✅ ~/.ssh backed up'",
+          "risk": "medium",
+          "confirm": true,
+          "ignore_fail": true
+        },
+        {
+          "title": "Ringkasan hasil backup",
+          "cmd": "bash -lc 'echo \"=== Backup files di {{backup_dir}} ===\"; ls -lh {{backup_dir}}/*.tar.gz 2>/dev/null | tail -10'",
+          "risk": "low"
+        }
+      ]
+    },
+
+    {
+      "name": "system_cleanup",
+      "description": "Weekly maintenance: bersih-bersih sistem (DNF + Flatpak), cek update, konfirmasi sebelum upgrade.",
+      "requires": {
+        "os": ["fedora"],
+        "commands": ["dnf", "flatpak", "bash"]
+      },
+      "steps": [
+        {
+          "title": "DNF: Bersihkan cache",
+          "cmd": "sudo dnf clean all",
+          "risk": "low",
+          "confirm": true
+        },
+        {
+          "title": "DNF: Hapus package orphan",
+          "cmd": "sudo dnf autoremove -y",
+          "risk": "medium",
+          "confirm": true
+        },
+        {
+          "title": "DNF: Hapus kernel lama (keep 2)",
+          "cmd": "sudo dnf remove --oldinstallonly --setopt installonly_limit=2 kernel -y",
+          "risk": "high",
+          "confirm": true,
+          "ignore_fail": true
+        },
+        {
+          "title": "Flatpak: Hapus runtime tidak terpakai",
+          "cmd": "flatpak uninstall --unused -y",
+          "risk": "low"
+        },
+        {
+          "title": "Cek update DNF",
+          "cmd": "bash -lc 'echo \"=== DNF Updates Available ===\"; sudo dnf check-update; echo \"Exit code $? (100 = ada update, 0 = up to date)\"'",
+          "risk": "low",
+          "ignore_fail": true
+        },
+        {
+          "title": "Cek update Flatpak",
+          "cmd": "bash -lc 'echo \"=== Flatpak Updates Available ===\"; flatpak remote-ls --updates'",
+          "risk": "low",
+          "ignore_fail": true
+        },
+        {
+          "title": "Jalankan DNF Upgrade (konfirmasi dulu!)",
+          "cmd": "sudo dnf upgrade -y",
+          "risk": "high",
+          "confirm": true,
+          "ignore_fail": true
+        },
+        {
+          "title": "Jalankan Flatpak Update (konfirmasi dulu!)",
+          "cmd": "flatpak update -y",
+          "risk": "medium",
+          "confirm": true,
+          "ignore_fail": true
+        },
+        {
+          "title": "Cek disk space akhir",
+          "cmd": "df -h / /home",
+          "risk": "low"
+        }
+      ]
+    }
+  ]
+}

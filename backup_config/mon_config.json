@@ -1,0 +1,76 @@
+{
+  "version": 6.0,
+  "sentinel": {
+    "enabled": true,
+    "interval_seconds": 1.0,
+    "log_path": "/home/silinux/.config/ai-term/mon_logs/sentinel.log",
+    "thresholds": {
+      "phase1_watch": {
+        "ram_pct": 75.0
+      },
+      "phase2_warn": {
+        "ram_pct": 80.0
+      },
+      "phase3_swap_active": {
+        "ram_total_pct": 85.0
+      },
+      "phase4_danger": {
+        "swap_file_pct": 95.0
+      }
+    },
+    "logging": {
+      "phase1_interval_sec": 5.0,
+      "phase2_interval_sec": 2.0,
+      "phase3_interval_sec": 1.0,
+      "phase4_interval_sec": 0.0
+    },
+    "whitelist": [
+      "systemd",
+      "init",
+      "Xorg",
+      "wayland",
+      "kwin_wayland",
+      "gnome-shell",
+      "surfaceflinger",
+      "dbus-daemon",
+      "dbus-broker",
+      "pipewire",
+      "pulseaudio",
+      "wireplumber",
+      "NetworkManager",
+      "wpa_supplicant",
+      "sshd",
+      "login",
+      "bash",
+      "fish",
+      "zsh",
+      "python",
+      "python3",
+      "ai-term",
+      "code",
+      "dockerd",
+      "containerd"
+    ],
+    "kill_strategy": "largest_rss"
+  },
+  "ui": {
+    "refresh_rate": 1.0,
+    "show_disks": true,
+    "compact_mode": false,
+    "limits": {
+      "cpu_warn": 70,
+      "cpu_crit": 90,
+      "ram_warn": 80,
+      "ram_crit": 90,
+      "temp_warn": 70,
+      "temp_crit": 85,
+      "ping_warn": 50,
+      "ping_crit": 150
+    }
+  },
+  "collectors": {
+    "ping_target": "google.com",
+    "ping_interval": 2.0,
+    "disk_history_window_months": 30
+  }
+}
