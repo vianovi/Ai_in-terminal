@@ -117,6 +117,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "history_window_months": 30,
         "known_devices":         {},
     },
+
+    "battery": {
+        "history_default_days":  30,
+    },
 }
 
 
