@@ -30,6 +30,7 @@ from ..storage import (
     snapshot_metric,
 )
 from .report_common import (
+    build_compare_summary_label as _build_compare_summary_label,
     compute_metric_delta as _compute_metric_delta,
     format_label as _lbl,
     is_valid_iso_date as _is_valid_iso_date,
@@ -508,9 +509,6 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
 
     print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} hari tersimpan di DB ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
     if not full_mode:
-        insight = _battery_history_insight(entry)
-        if insight:
-            print(f"  {_lbl('Kesimpulan', 'accent')}: {insight}")
         if entry.get("compare_label"):
             print(f"  {_lbl('Mode Compare', 'meta')}: {ansi.c_dim()}{entry['compare_label']}{ansi.c_reset()}")
 
@@ -528,6 +526,10 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
             print(f"  {_lbl('Capacity', 'primary')}: {_format_delta_line('capacity_full', comps['capacity_full'], unit=f' {unit}')}")
         if "cycle_count" in comps:
             print(f"  {_lbl('Cycles')}: {_format_delta_line('cycle_count', comps['cycle_count'], unit='')}")
+
+        insight = _battery_history_insight(entry)
+        if insight:
+            print(f"  {_lbl('Kesimpulan', 'accent')}: {insight}")
 
     rows = entry["rows"]
     if rows:
@@ -577,15 +579,6 @@ def _run_history_mode(opts: BatteryReportOptions, cfg: dict[str, Any]) -> int:
         db_batt = dict(db_batt)
         db_batt[live_model] = {}
 
-    if opts.compare_date and opts.compare_end_date:
-        compare_label = f"{opts.compare_date} vs {opts.compare_end_date}"
-    elif opts.compare_date:
-        compare_label = f"vs {opts.compare_date}"
-    elif opts.compare_days is not None:
-        compare_label = f"{opts.compare_days} hari terakhir (fallback data terlama)"
-    else:
-        compare_label = f"{default_days} hari terakhir (default · fallback data terlama)"
-
     rendered_entries: List[dict[str, Any]] = []
     for item_id, item_metrics in sorted(db_batt.items()):
         all_dates = _collect_all_dates(item_metrics)
@@ -602,6 +595,16 @@ def _run_history_mode(opts: BatteryReportOptions, cfg: dict[str, Any]) -> int:
                 if d_info:
                     comps[mname] = d_info
 
+        primary_delta = comps.get("health_pct") or comps.get("capacity_full") or comps.get("cycle_count")
+        item_compare_label = "" if opts.full_history else _build_compare_summary_label(
+            compare_date=opts.compare_date,
+            compare_end_date=opts.compare_end_date,
+            compare_days=opts.compare_days,
+            default_days=default_days,
+            primary_delta=primary_delta,
+            oldest_date=all_dates[0] if all_dates else None,
+        )
+
         is_active = bool(live_model and item_id == live_model)
         rendered_entries.append({
             "item_id": item_id,
@@ -609,7 +612,7 @@ def _run_history_mode(opts: BatteryReportOptions, cfg: dict[str, Any]) -> int:
             "unit": live_unit if is_active else "Wh",
             "meta_line": live_meta if is_active else "",
             "dates": all_dates,
-            "compare_label": "" if opts.full_history else compare_label,
+            "compare_label": item_compare_label,
             "custom_range": bool(opts.compare_date and opts.compare_end_date),
             "comparisons": comps,
             "rows": _build_history_rows(item_metrics, limit=None if opts.full_history else 15),

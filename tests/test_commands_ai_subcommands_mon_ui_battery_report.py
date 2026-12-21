@@ -214,7 +214,7 @@ def test_run_battery_history_compare_full_and_json(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(batt_report, "PowerReader", lambda: fake_pr)
     monkeypatch.setattr(batt_report, "load_config", lambda: {"battery": {"history_default_days": 30}})
 
-    # 1. Default --history (30 hari) tanpa live power clutter
+    # 1. Default --history (30 hari) tanpa live power clutter, urutan Mode Compare -> Compare -> Kesimpulan -> Riwayat
     buf_def = io.StringIO()
     with redirect_stdout(buf_def):
         rc_def = mon_reports.run_battery_report(["--history"])
@@ -222,7 +222,8 @@ def test_run_battery_history_compare_full_and_json(tmp_path: Path, monkeypatch):
     assert rc_def == 0
     assert "BATTERY HISTORY" in out_def
     assert "LIVE POWER" not in out_def
-    assert "Kesimpulan" in out_def
+    assert "Mode Compare" in out_def and "aktual:" in out_def
+    assert out_def.index("Mode Compare") < out_def.index("Health") < out_def.index("Kesimpulan") < out_def.index("Riwayat (15 terbaru)")
     assert "No  Tanggal" in out_def
     assert "Riwayat (15 terbaru)" in out_def
     assert "dari 21 hari tersimpan" in out_def
@@ -272,3 +273,31 @@ def test_battery_delta_days_and_fallback():
     # Belum ada 30 hari -> fallback data terlama (d_6)
     res_30 = batt_report._compute_metric_delta({d_6: 80.0, d_2: 79.0, d_0: 78.0}, compare_date=None, default_days=30)
     assert res_30 is not None and res_30["ref_date"] == d_6 and res_30["diff"] == -2.0
+
+
+def test_snapshot_same_day_overwrites_and_keeps_history(tmp_path: Path, monkeypatch):
+    db_path = tmp_path / "history.db"
+    lock_path = tmp_path / "history.lock"
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_DB", db_path)
+    monkeypatch.setattr(mon_storage, "MON_HISTORY_LOCK", lock_path)
+
+    from system_logic.core.storage import init_mon_history_db
+    init_mon_history_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute(
+            "INSERT INTO metrics (category, item_id, metric, date, value, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("battery", "ASUS Battery", "health_pct", "2025-12-28", 83.83, "2025-12-28T10:00:00"),
+        )
+        conn.commit()
+
+    # Jalankan 2x di hari yang sama -> nimpa nilai hari ini, jumlah baris hari ini tetap 1, data lama tetap ada
+    assert mon_storage.snapshot_metric("battery", "ASUS Battery", "health_pct", 75.50) is True
+    assert mon_storage.snapshot_metric("battery", "ASUS Battery", "health_pct", 76.10) is True
+
+    with sqlite3.connect(str(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT date, value FROM metrics WHERE category='battery' AND item_id='ASUS Battery' AND metric='health_pct' ORDER BY date"
+        ).fetchall()
+    assert len(rows) == 2
+    assert rows[0] == ("2025-12-28", 83.83)
+    assert rows[1][1] == 76.10

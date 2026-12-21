@@ -411,6 +411,8 @@ def test_run_disk_history_mode_no_sudo_compare_and_only(tmp_path: Path, monkeypa
     assert "GB/hari" in out_all
     assert "I/O Sejak Boot" not in out_all
     assert "PARTISI TERPASANG" not in out_all
+    assert "Mode Compare" in out_all and "aktual:" in out_all
+    assert out_all.index("Mode Compare") < out_all.index("Total Written") < out_all.index("Kesimpulan") < out_all.index("Riwayat")
 
     # 2. --history dikombinasi dengan --only / dan tanggal spesifik
     buf_only = io.StringIO()

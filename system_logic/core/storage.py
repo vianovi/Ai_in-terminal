@@ -168,9 +168,8 @@ def snapshot_metric_sql(
 ) -> bool:
     """
     Save daily snapshot ke SQLite database.
-    Returns True jika data baru disimpan, False jika sudah ada.
-
-    LAZY INIT: Database hanya dibuat saat fungsi ini dipanggil pertama kali.
+    Dalam 1 hari (00:00 - 23:59), pemanggilan berulang akan menimpa nilai hari ini
+    tanpa menambah baris baru dan tanpa menghapus data historis hari lain.
     """
     db_path = Path(str(db_path))
     lock_path = Path(str(lock_path))
@@ -186,23 +185,12 @@ def snapshot_metric_sql(
     with file_lock(lock_path):
         conn = sqlite3.connect(str(db_path))
         try:
-            # Check apakah hari ini sudah ada
-            cursor = conn.execute(
-                """
-                SELECT 1 FROM metrics
-                WHERE category = ? AND item_id = ? AND metric = ? AND date = ?
-                """,
-                (category, item_id, metric, today)
-            )
-
-            if cursor.fetchone():
-                return False  # Sudah ada, skip
-
-            # Insert data baru
             conn.execute(
                 """
                 INSERT INTO metrics (category, item_id, metric, date, value, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(category, item_id, metric, date)
+                DO UPDATE SET value = excluded.value, created_at = excluded.created_at
                 """,
                 (category, item_id, metric, today, value, now)
             )

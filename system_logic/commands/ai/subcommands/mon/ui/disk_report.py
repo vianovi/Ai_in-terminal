@@ -34,6 +34,7 @@ from ..storage import (
 from ..utils import human_bytes, read_int, read_text
 from .render import draw_bar
 from .report_common import (
+    build_compare_summary_label as _build_compare_summary_label,
     compute_metric_delta as _compute_metric_delta,
     format_label as _lbl,
     is_valid_iso_date as _is_valid_iso_date,
@@ -1540,9 +1541,6 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
 
     print(f"  {_lbl('Tracking', 'meta')}: 📅 {ansi.c_dim()}{len(dates)} hari tersimpan di DB ({dates[0]} -> {dates[-1]}){ansi.c_reset()}")
     if not full_mode:
-        insight = _history_insight_line(entry)
-        if insight:
-            print(f"  {_lbl('Kesimpulan', 'accent')}: {insight}")
         if entry.get("compare_label"):
             print(f"  {_lbl('Mode Compare', 'meta')}: {ansi.c_dim()}{entry['compare_label']}{ansi.c_reset()}")
         comps = entry["comparisons"]
@@ -1562,6 +1560,10 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
             print(f"  {_lbl('Sisa Umur', 'primary')}: {_format_delta_line('health_pct', comps['health_pct'])}")
         if "power_on_hours" in comps:
             print(f"  {_lbl('Power On')}: {_format_delta_line('power_on_hours', comps['power_on_hours'])}")
+
+        insight = _history_insight_line(entry)
+        if insight:
+            print(f"  {_lbl('Kesimpulan', 'accent')}: {insight}")
 
     rows = entry["rows"]
     if rows:
@@ -1695,15 +1697,6 @@ def _run_history_mode(opts: DiskReportOptions, cfg: dict[str, Any]) -> int:
     else:
         selected = list(entries_by_id.values())
 
-    if opts.compare_date and opts.compare_end_date:
-        compare_label = f"{opts.compare_date} vs {opts.compare_end_date}"
-    elif opts.compare_date:
-        compare_label = f"vs {opts.compare_date}"
-    elif opts.compare_days is not None:
-        compare_label = f"{opts.compare_days} hari terakhir (fallback data terlama)"
-    else:
-        compare_label = "30 hari terakhir (default · fallback data terlama)"
-
     rendered_entries: List[dict[str, Any]] = []
     for item in selected:
         item_metrics: dict[str, dict[str, float]] = item["metrics"]
@@ -1725,6 +1718,16 @@ def _run_history_mode(opts: DiskReportOptions, cfg: dict[str, Any]) -> int:
             if "tbw_gb" in comps and comps["tbw_gb"]["span_days"] > 0:
                 daily_rate = round(max(0.0, comps["tbw_gb"]["diff"]) / comps["tbw_gb"]["span_days"], 2)
 
+        primary_delta = comps.get("tbw_gb") or comps.get("power_on_hours") or comps.get("health_pct")
+        item_compare_label = "" if opts.full_history else _build_compare_summary_label(
+            compare_date=opts.compare_date,
+            compare_end_date=opts.compare_end_date,
+            compare_days=opts.compare_days,
+            default_days=30,
+            primary_delta=primary_delta,
+            oldest_date=all_dates[0] if all_dates else None,
+        )
+
         rendered_entries.append({
             "item_id": item["item_id"],
             "dev_name": item["dev_name"],
@@ -1732,7 +1735,7 @@ def _run_history_mode(opts: DiskReportOptions, cfg: dict[str, Any]) -> int:
             "serial": item["serial"],
             "attached": item["attached"],
             "dates": all_dates,
-            "compare_label": "" if opts.full_history else compare_label,
+            "compare_label": item_compare_label,
             "custom_range": bool(opts.compare_date and opts.compare_end_date),
             "comparisons": comps,
             "daily_write_gb": daily_rate,

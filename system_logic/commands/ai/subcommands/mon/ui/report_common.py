@@ -129,3 +129,41 @@ def compute_metric_delta(
         "prev_diff": round(end_val - prev_val, 2) if prev_val is not None else None,
         "prev_days": prev_days,
     }
+
+
+def build_compare_summary_label(
+    *,
+    compare_date: Optional[str],
+    compare_end_date: Optional[str],
+    compare_days: Optional[int],
+    default_days: int = 30,
+    primary_delta: Optional[dict[str, Any]] = None,
+    oldest_date: Optional[str] = None,
+) -> str:
+    """Build explicit compare description including requested target and actual date range."""
+    if compare_date and compare_end_date:
+        head = f"Rentang {compare_date} vs {compare_end_date}"
+    elif compare_date:
+        head = f"Tanggal {compare_date} vs terbaru"
+    elif compare_days is not None:
+        target_iso = (_date.today() - _timedelta(days=max(1, compare_days))).isoformat()
+        head = f"{compare_days} hari terakhir (target {target_iso})"
+    else:
+        target_iso = (_date.today() - _timedelta(days=max(1, default_days))).isoformat()
+        head = f"{default_days} hari terakhir (default, target {target_iso})"
+
+    if not primary_delta:
+        return head
+
+    ref_dt = primary_delta.get("ref_date")
+    lat_dt = primary_delta.get("latest_date")
+    span = int(primary_delta.get("span_days") or 0)
+    if ref_dt and lat_dt:
+        fallback_note = ""
+        if (compare_days is not None or (not compare_date and not compare_end_date)) and oldest_date and ref_dt == oldest_date:
+            days_back = compare_days if compare_days is not None else default_days
+            target_iso = (_date.today() - _timedelta(days=max(1, days_back))).isoformat()
+            if ref_dt > target_iso:
+                fallback_note = ", data terlama"
+        return f"{head} · aktual: {ref_dt} -> {lat_dt} ({span} hari{fallback_note})"
+    return head
