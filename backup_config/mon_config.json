@@ -72,5 +72,21 @@
     "ping_target": "google.com",
     "ping_interval": 2.0,
     "disk_history_window_months": 30
+  },
+  "disk": {
+    "use_serial_id": true,
+    "history_window_months": 30,
+    "known_devices": {
+      "Micron_2400_MTFDKBA512QFM#23444493640C": {
+        "model": "Micron_2400_MTFDKBA512QFM",
+        "serial": "23444493640C",
+        "last_dev": "nvme0n1"
+      },
+      "ST1000VM002-1CT162#S1G2DM4G": {
+        "model": "ST1000VM002-1CT162",
+        "serial": "S1G2DM4G",
+        "last_dev": "sda"
+      }
+    }
   }
 }
