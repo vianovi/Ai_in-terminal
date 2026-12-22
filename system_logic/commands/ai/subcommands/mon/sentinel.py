@@ -32,6 +32,7 @@ CHANGELOG v2.0:
 from __future__ import annotations
 
 import os
+import shutil
 import time
 import datetime
 import threading
@@ -45,6 +46,7 @@ else:
 
 import psutil
 
+from system_logic.core.paths import SENTINEL_LOG_ARCHIVE
 from . import config
 
 
@@ -72,16 +74,20 @@ class SentinelEngine:
         self.settings = self.cfg.get("sentinel", {})
 
         # Thread safety
-        self._lock = threading.Lock()
+        self._lock     = threading.Lock()
+        self._log_lock = threading.Lock()
 
         # State
         self.active = self.settings.get("enabled", True)
 
-        # Log path
-        log_path_str = self.settings.get("log_path", "").strip()
+        # Log path & archive path
+        log_path_str = str(self.settings.get("log_path", "") or "").strip()
         if not log_path_str:
             log_path_str = "/tmp/sentinel.log"
         self.log_path = Path(log_path_str)
+
+        archive_str = str(self.settings.get("archive_path", "") or "").strip()
+        self.archive_dir = Path(archive_str) if archive_str else SENTINEL_LOG_ARCHIVE
 
         # Whitelist — tidak akan di-kill di Phase 4
         self.whitelist: set[Any] = set(self.settings.get("whitelist", []))
@@ -114,24 +120,59 @@ class SentinelEngine:
         self.limit_p4_swap_file = float(p4.get("swap_file_pct",   95.0))
 
         # --------------------------------------------------
-        # LOGGING FREQUENCY PER PHASE
+        # LOGGING FREQUENCY & ROTATION (mulai catat di Phase 2+)
         # --------------------------------------------------
         lg = self.settings.get("logging", {})
-        self.log_interval_p1 = float(lg.get("phase1_interval_sec", 5.0))
+        self.max_log_bytes   = int(max(0.001, float(lg.get("max_file_mb", 5.0))) * 1024 * 1024)
         self.log_interval_p2 = float(lg.get("phase2_interval_sec", 2.0))
         self.log_interval_p3 = float(lg.get("phase3_interval_sec", 1.0))
         self.log_interval_p4 = float(lg.get("phase4_interval_sec", 0.0))
 
         # Runtime state
-        self.last_log_time_p1: float = 0.0
         self.last_log_time_p2: float = 0.0
         self.last_log_time_p3: float = 0.0
+        self.last_logged_phase: int  = 0
         self.is_killing              = False
         self.status_message          = "SLEEP"
 
     # ----------------------------------------------------------
-    # FORENSIC LOGGING
+    # FORENSIC LOGGING & ARCHIVE ROTATION
     # ----------------------------------------------------------
+
+    def _build_archive_path(self, now: Optional[datetime.datetime] = None) -> Path:
+        """Buat path arsip bercap tanggal tanpa menimpa file yang sudah ada."""
+        dt = now or datetime.datetime.now()
+        date_tag = dt.strftime("%Y-%m-%d")
+        first = self.archive_dir / f"sentinel-{date_tag}.log"
+        if not first.exists():
+            return first
+
+        ts_tag = dt.strftime("%Y-%m-%d_%H%M%S")
+        candidate = self.archive_dir / f"sentinel-{ts_tag}.log"
+        if not candidate.exists():
+            return candidate
+
+        idx = 2
+        while True:
+            numbered = self.archive_dir / f"sentinel-{ts_tag}_{idx:02d}.log"
+            if not numbered.exists():
+                return numbered
+            idx += 1
+
+    def _rotate_log_if_needed(self, incoming_bytes: int = 0) -> None:
+        """Pindahkan sentinel.log ke archive_dir jika ukurannya mendekati/mencapai batas."""
+        if not self.log_path.exists():
+            return
+        try:
+            current_size = self.log_path.stat().st_size
+        except OSError:
+            return
+        if current_size <= 0 or (current_size + incoming_bytes) <= self.max_log_bytes:
+            return
+
+        self.archive_dir.mkdir(parents=True, exist_ok=True)
+        dest = self._build_archive_path()
+        shutil.move(str(self.log_path), str(dest))
 
     def _log_forensic(
         self,
@@ -139,15 +180,10 @@ class SentinelEngine:
         ram:     float,
         swap:    float,
         message: str = "",
+        *,
+        sync:    Optional[bool] = None,
     ) -> None:
-        """Tulis log ke file secara atomic (append + fsync)."""
-        if not self.log_path.parent.exists():
-            try:
-                self.log_path.parent.mkdir(parents=True, exist_ok=True)
-            except (OSError, PermissionError) as e:
-                print(f"Sentinel: Cannot create log dir: {e}")
-                return
-
+        """Tulis log ke file dengan batas ukuran otomatis & arsip bertanggal."""
         ts      = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         top_str = ", ".join(
             f"{n}({m:.0f}MB)" for n, m, _ in self._get_top_hogs(3)
@@ -157,14 +193,30 @@ class SentinelEngine:
             f"RAM:{ram:.1f}% SWAP:{swap:.1f}% | "
             f"{message} | Hogs: {top_str}\n"
         )
+        incoming_bytes = len(line.encode("utf-8"))
+        should_sync = (
+            sync
+            if sync is not None
+            else level in {"PHASE_3", "PHASE_4", "ACTION_REQUIRED", "KILL_HARD", "KILL_SOFT", "KILL_FAIL", "KILL_ABORT"}
+        )
 
-        try:
-            with open(self.log_path, "a", encoding="utf-8") as f:
-                f.write(line)
-                f.flush()
-                os.fsync(f.fileno())
-        except (OSError, IOError, PermissionError) as e:
-            print(f"Sentinel Log Error: {e}")
+        with self._log_lock:
+            if not self.log_path.parent.exists():
+                try:
+                    self.log_path.parent.mkdir(parents=True, exist_ok=True)
+                except (OSError, PermissionError) as e:
+                    print(f"Sentinel: Cannot create log dir: {e}")
+                    return
+
+            try:
+                self._rotate_log_if_needed(incoming_bytes)
+                with open(self.log_path, "a", encoding="utf-8") as f:
+                    f.write(line)
+                    f.flush()
+                    if should_sync:
+                        os.fsync(f.fileno())
+            except (OSError, IOError, PermissionError) as e:
+                print(f"Sentinel Log Error: {e}")
 
     def _should_log(self, last_time: float, interval: float) -> bool:
         """Cek apakah sudah waktunya log berdasarkan interval phase."""
@@ -349,57 +401,9 @@ class SentinelEngine:
             ram_total_pct = ram_pct  # fallback
 
         # --------------------------------------------------
-        # PHASE 1: WATCH — RAM fisik >= threshold
-        # --------------------------------------------------
-        if ram_pct >= self.limit_p1_ram:
-            alert_level = 1
-            phase       = "PHASE 1"
-            status      = f"WATCH  RAM:{ram_pct:.1f}%"
-
-            if self._should_log(self.last_log_time_p1, self.log_interval_p1):
-                self._log_forensic(
-                    "PHASE_1", ram_pct, swap_total_pct,
-                    f"Watching — RAM fisik {ram_pct:.1f}% >= {self.limit_p1_ram:.0f}%"
-                )
-                self.last_log_time_p1 = now
-
-        # --------------------------------------------------
-        # PHASE 2: WARN — RAM fisik >= threshold P2
-        # --------------------------------------------------
-        if ram_pct >= self.limit_p2_ram:
-            alert_level = 2
-            phase       = "PHASE 2"
-            status      = f"WARN  RAM:{ram_pct:.1f}%"
-
-            if self._should_log(self.last_log_time_p2, self.log_interval_p2):
-                self._log_forensic(
-                    "PHASE_2", ram_pct, swap_total_pct,
-                    f"Warning — RAM fisik {ram_pct:.1f}% >= {self.limit_p2_ram:.0f}%"
-                )
-                self.last_log_time_p2 = now
-
-        # --------------------------------------------------
-        # PHASE 3: SWAP_ACTIVE — RAM total (fisik+zRAM) >= threshold
-        # Kernel sudah autopilot pindahkan data ke swap file
-        # --------------------------------------------------
-        if ram_total_pct >= self.limit_p3_total:
-            alert_level = 3
-            phase       = "PHASE 3"
-            status      = (
-                f"SWAP ACTIVE  "
-                f"RAM+zRAM:{ram_total_pct:.1f}%  "
-                f"SWAP:{swap_file_pct:.1f}%"
-            )
-
-            if self._should_log(self.last_log_time_p3, self.log_interval_p3):
-                self._log_forensic(
-                    "PHASE_3", ram_pct, swap_total_pct,
-                    f"Swap active — RAM+zRAM {ram_total_pct:.1f}% >= {self.limit_p3_total:.0f}%"
-                )
-                self.last_log_time_p3 = now
-
-        # --------------------------------------------------
-        # PHASE 4: DANGER — swap FILE >= threshold → KILL
+        # Evaluasi fase tertinggi:
+        # Phase 0 (SLEEP) & Phase 1 (WATCH) hanya tampil di UI, tidak ditulis ke log.
+        # Logging dimulai dari Phase 2 (WARN) ke atas tanpa double-log fase lebih rendah.
         # --------------------------------------------------
         if swap_file_pct >= self.limit_p4_swap_file:
             alert_level = 4
@@ -416,21 +420,63 @@ class SentinelEngine:
                     status = f"KILLING {vname}  ({kill_reason})"
                     self._log_forensic(
                         "PHASE_4", ram_pct, swap_total_pct,
-                        f"DANGER — killing {vname}. {kill_reason}"
+                        f"DANGER — killing {vname}. {kill_reason}",
                     )
                     self._execute_kill(victim, kill_reason, ram_pct, swap_total_pct)
                 else:
                     self._log_forensic(
                         "KILL_ABORT", ram_pct, swap_total_pct,
-                        "No victim — semua proses di whitelist"
+                        "No victim — semua proses di whitelist",
                     )
                     status = "DANGER — NO VICTIM (semua di whitelist)"
             else:
                 status = f"KILLING...  SWAP:{swap_file_pct:.1f}%"
+            self.last_logged_phase = 4
 
         elif self.is_killing:
+            alert_level = 4
             phase  = "PHASE 4"
             status = f"KILLING...  RAM:{ram_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
+            self.last_logged_phase = 4
+
+        elif ram_total_pct >= self.limit_p3_total:
+            alert_level = 3
+            phase       = "PHASE 3"
+            status      = (
+                f"SWAP ACTIVE  "
+                f"RAM+zRAM:{ram_total_pct:.1f}%  "
+                f"SWAP:{swap_file_pct:.1f}%"
+            )
+
+            if self.last_logged_phase != 3 or self._should_log(self.last_log_time_p3, self.log_interval_p3):
+                self._log_forensic(
+                    "PHASE_3", ram_pct, swap_total_pct,
+                    f"Swap active — RAM+zRAM {ram_total_pct:.1f}% >= {self.limit_p3_total:.0f}%",
+                )
+                self.last_log_time_p3 = now
+            self.last_logged_phase = 3
+
+        elif ram_pct >= self.limit_p2_ram:
+            alert_level = 2
+            phase       = "PHASE 2"
+            status      = f"WARN  RAM:{ram_pct:.1f}%"
+
+            if self.last_logged_phase != 2 or self._should_log(self.last_log_time_p2, self.log_interval_p2):
+                self._log_forensic(
+                    "PHASE_2", ram_pct, swap_total_pct,
+                    f"Warning — RAM fisik {ram_pct:.1f}% >= {self.limit_p2_ram:.0f}%",
+                )
+                self.last_log_time_p2 = now
+            self.last_logged_phase = 2
+
+        elif ram_pct >= self.limit_p1_ram:
+            alert_level = 1
+            phase       = "PHASE 1"
+            status      = f"WATCH  RAM:{ram_pct:.1f}%"
+            self.last_logged_phase = 0
+
+        else:
+            self.last_logged_phase = 0
 
         self.status_message = status
 

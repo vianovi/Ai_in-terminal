@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from system_logic.core.paths import MON_CONFIG_PATH, SENTINEL_LOG_PATH, MON_LOG_DIR
+from system_logic.core.paths import MON_CONFIG_PATH, SENTINEL_LOG_PATH, SENTINEL_LOG_ARCHIVE, MON_LOG_DIR
 from system_logic.core.storage import atomic_write_json, ensure_dir, read_json_safe
 
 
@@ -35,6 +35,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "enabled":          True,
         "interval_seconds": 1.0,
         "log_path":         str(SENTINEL_LOG_PATH),
+        "archive_path":     str(SENTINEL_LOG_ARCHIVE),
 
         # --------------------------------------------------
         # 5-PHASE THRESHOLD MODEL
@@ -62,11 +63,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
 
         # --------------------------------------------------
-        # LOGGING FREQUENCY PER PHASE
+        # LOGGING FREQUENCY & ROTATION (mulai catat di Phase 2+)
         # --------------------------------------------------
         # 0 = log setiap tick (immediate)
         "logging": {
-            "phase1_interval_sec": 5.0,
+            "max_file_mb":         5.0,
             "phase2_interval_sec": 2.0,
             "phase3_interval_sec": 1.0,
             "phase4_interval_sec": 0.0,

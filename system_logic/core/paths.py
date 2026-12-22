@@ -55,7 +55,7 @@ MON_HISTORY_PATH     = APP_DIR / "mon_history.json"   # legacy JSON, kept for co
 MON_CONFIG_PATH      = APP_DIR / "mon_config.json"
 MON_LOG_DIR          = APP_DIR / "mon_logs"
 SENTINEL_LOG_PATH    = MON_LOG_DIR / "sentinel.log"
-SENTINEL_LOG_ARCHIVE = MON_LOG_DIR / "archive"
+SENTINEL_LOG_ARCHIVE = Path(__file__).resolve().parents[2] / "mon_log-archive"
 MON_LOCK_DIR         = APP_DIR / "mon_locks"
 MON_HISTORY_LOCK     = MON_LOCK_DIR / "history.lock"
 

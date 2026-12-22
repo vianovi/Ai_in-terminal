@@ -24,3 +24,4 @@ htmlcov/
 workspace/
 /workspace/*.json
 /workspace/*.fish
+mon_log-archive/
