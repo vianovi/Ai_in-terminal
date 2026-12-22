@@ -70,7 +70,7 @@ def _sample_ctx(usable: int = 120):
             "alert_level": 0,
             "status": "SLEEP",
             "phase": "SLEEP",
-            "rule_summary": "Tab/App: Avail≤7% & zRAM≥85% · Emergency: Avail≤4.5% or Swap≥75%",
+            "rule_summary": "Tab/App: Avail≤6% & zRAM≥92% & Swap≥40% · Emergency: Swap≥80% or (Avail≤2.5% & zRAM≥92%)",
             "last_action": "[18:52:10] TAB Isolated Web Co (790MB) @ Avail 6.4%, Swap 8.2%",
         },
         "power": {
@@ -152,7 +152,7 @@ class Test_commands_ai_subcommands_mon_ui_dashboard(unittest.TestCase):
         self.assertIn("Cut-off 80%", text)
         self.assertIn("To 80%", text)
         self.assertIn("Kill Rule", text)
-        self.assertIn("Avail≤7% & zRAM≥85%", text)
+        self.assertIn("Avail≤6% & zRAM≥92% & Swap≥40%", text)
         self.assertIn("Last Kill", text)
         self.assertIn("Isolated Web Co (790MB)", text)
         self.assertNotIn("Ctrl+C quit", text)

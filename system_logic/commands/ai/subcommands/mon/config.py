@@ -57,14 +57,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 "swap_file_pct": 25.0,
             },
             "phase4_danger": {
-                "ram_avail_pct":          7.0,   # Patokan utama: sisa RAM ~1 GB (<= 7%)
-                "zram_pct":               85.0,  # Kondisi 2 (AND) longgar: zRAM >= 85%
-                "swap_file_pct":          50.0,  # Fallback opsional bila swapfile disk ada & >= 50%
-                "critical_ram_avail_pct": 4.5,   # Darurat mutlak (OR): priority_apps boleh di-kill
-                "critical_swap_file_pct": 75.0,  # Darurat mutlak swapfile >= 75% (bila ada)
-                "confirm_ticks":          2,     # konfirmasi berturut-turut anti-spike
+                "ram_avail_pct":          6.0,   # Kondisi 1: Avail RAM <= 6% (~900 MB)
+                "zram_pct":               92.0,  # Kondisi 2: zRAM hampir penuh (>= 92%)
+                "swap_file_pct":          40.0,  # Kondisi 3 (bila swapfile ada): Swap SSD >= 40% (~800 MB)
+                "zram_only_avail_pct":    5.5,   # Fallback bila tanpa swapfile: Avail <= 5.5% & zRAM >= 92%
+                "critical_ram_avail_pct": 2.5,   # Darurat ekstrem: Avail <= 2.5% (tetap wajib zRAM >= 92%)
+                "critical_swap_file_pct": 80.0,  # Darurat ekstrem: Swap SSD >= 80% (~1.6 GB pada 2 GB)
+                "confirm_ticks":          3,     # 3 detik berturut-turut anti-spike (tab tidak gampang kena snap)
+                "emergency_confirm_ticks": 2,    # 2 detik berturut-turut untuk kondisi darurat
                 "min_victim_mb":          120.0, # abaikan proses kecil < 120 MB
-                "post_kill_cooldown_sec": 2.0,   # jeda antar eksekusi kill
+                "post_kill_cooldown_sec": 3.0,   # beri napas 3s agar kernel reclaim setelah kill
             },
         },
 

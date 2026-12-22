@@ -22,14 +22,16 @@ def _test_config(tmp_path: Path, max_file_mb: float = 5.0) -> dict:
                     "swap_file_pct": 25.0,
                 },
                 "phase4_danger": {
-                    "ram_avail_pct": 7.0,
-                    "zram_pct": 85.0,
-                    "swap_file_pct": 50.0,
-                    "critical_ram_avail_pct": 4.5,
-                    "critical_swap_file_pct": 75.0,
-                    "confirm_ticks": 2,
+                    "ram_avail_pct": 6.0,
+                    "zram_pct": 92.0,
+                    "swap_file_pct": 40.0,
+                    "zram_only_avail_pct": 5.5,
+                    "critical_ram_avail_pct": 2.5,
+                    "critical_swap_file_pct": 80.0,
+                    "confirm_ticks": 3,
+                    "emergency_confirm_ticks": 2,
                     "min_victim_mb": 120.0,
-                    "post_kill_cooldown_sec": 2.0,
+                    "post_kill_cooldown_sec": 3.0,
                 },
             },
             "logging": {
@@ -188,33 +190,48 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             victim = _fake_proc(600, "Isolated Web Co", 800.0)
             with (
                 patch.object(target_module.config, "load_config", return_value=cfg),
-                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(14.9, 16.0, avail_gb=1.0)),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(15.3, 16.0, avail_gb=0.67)),
                 patch.object(target_module.SentinelEngine, "_get_top_hogs", return_value=[("Isolated Web Co", 800.0, 600)]),
                 patch.object(target_module.SentinelEngine, "_select_victim", return_value=(victim, "TAB", 800.0)),
                 patch.object(target_module.SentinelEngine, "_execute_kill") as mock_kill,
             ):
                 eng = target_module.SentinelEngine()
-                # Avail <= 7% when zRAM < 85% and Swap < 50% stays in Phase 3 (no premature snap!)
-                res_wait = eng.tick(93.8, 30.0, [
-                    {"name": "zRAM", "pct": 70.0, "total": 8000, "used": 5600},
+                # Exact user screenshot scenario: Avail 4.2% while zRAM 70.6% & Swap 0% -> do NOT kill!
+                res_wait = eng.tick(95.8, 40.0, [
+                    {"name": "zRAM", "pct": 70.6, "total": 8000, "used": 5648},
                     {"name": "SWAP", "pct": 0.0, "total": 2000, "used": 0},
                 ])
                 self.assertEqual(res_wait["alert_level"], 3)
                 mock_kill.assert_not_called()
 
-                # Now Avail <= 7% AND zRAM >= 85% (even with no swapfile!) -> Phase 4 streak 1/2, then kill on 2/2
-                res1 = eng.tick(93.5, 45.0, [{"name": "zRAM", "pct": 88.0, "total": 8000, "used": 7040}])
+                # Now RAM, zRAM (>=92%), AND Swap (>=40%) are maximized -> 3 consecutive ticks before kill
+                sw_full = [
+                    {"name": "zRAM", "pct": 93.0, "total": 8000, "used": 7440},
+                    {"name": "SWAP", "pct": 45.0, "total": 2000, "used": 900},
+                ]
+                res1 = eng.tick(94.5, 75.0, sw_full)
                 self.assertEqual(res1["alert_level"], 4)
-                self.assertIn("CRITICAL (1/2)", res1["status"])
-                self.assertNotIn("Swap≥", res1["rule_summary"])
+                self.assertIn("CRITICAL (1/3)", res1["status"])
                 mock_kill.assert_not_called()
 
-                res2 = eng.tick(93.6, 46.0, [{"name": "zRAM", "pct": 89.0, "total": 8000, "used": 7120}])
-                self.assertEqual(res2["alert_level"], 4)
-                self.assertIn("KILLING TAB", res2["status"])
-                self.assertIn("TAB Isolated Web Co (800MB)", res2["last_action"])
-                self.assertIn("Avail≤7% & zRAM≥85%", res2["rule_summary"])
+                res2 = eng.tick(94.5, 76.0, sw_full)
+                self.assertIn("CRITICAL (2/3)", res2["status"])
+                mock_kill.assert_not_called()
+
+                res3 = eng.tick(94.5, 77.0, sw_full)
+                self.assertEqual(res3["alert_level"], 4)
+                self.assertIn("KILLING TAB", res3["status"])
+                self.assertIn("TAB Isolated Web Co (800MB)", res3["last_action"])
+                self.assertIn("Avail≤6% & zRAM≥92% & Swap≥40%", res3["rule_summary"])
                 mock_kill.assert_called_once()
+
+                # Verify zRAM-only fallback (no swapfile) also spares tabs until zRAM >= 92%
+                eng2 = target_module.SentinelEngine()
+                res_z_low = eng2.tick(95.0, 75.0, [{"name": "zRAM", "pct": 80.0, "total": 8000, "used": 6400}])
+                self.assertEqual(res_z_low["alert_level"], 3)
+                res_z_hi = eng2.tick(95.0, 93.0, [{"name": "zRAM", "pct": 93.0, "total": 8000, "used": 7440}])
+                self.assertEqual(res_z_hi["alert_level"], 4)
+                self.assertNotIn("Swap≥", res_z_hi["rule_summary"])
 
     def test_log_rotates_to_dated_archive_files_at_size_limit(self):
         import tempfile

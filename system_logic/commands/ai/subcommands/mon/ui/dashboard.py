@@ -784,10 +784,11 @@ def _overall_health_badge(
     cpu_warn: float,
     swap_ssd_pct: float,
 ) -> str:
-    if sentinel_level >= 4 or ram_avail_pct <= 7.0 or throttled or (isinstance(cpu_temp, (int, float)) and cpu_temp >= temp_crit):
+    if sentinel_level >= 4 or (isinstance(cpu_temp, (int, float)) and cpu_temp >= temp_crit):
         return f"[{ansi.c_red()}{ansi.c_bold()}🚨 CRITICAL{ansi.c_reset()}]"
     if (
         sentinel_level in (2, 3)
+        or throttled
         or ram_avail_pct <= 12.0
         or swap_ssd_pct >= 25.0
         or cpu_pct >= cpu_warn

@@ -145,14 +145,16 @@ class SentinelEngine:
         self.limit_p3_zram           = float(p3.get("zram_pct", 85.0))
         self.limit_p3_swap_file      = float(p3.get("swap_file_pct", 25.0))
 
-        self.limit_p4_avail          = float(p4.get("ram_avail_pct", 7.0))
-        self.limit_p4_zram           = float(p4.get("zram_pct", p4.get("zram_fallback_pct", 85.0)))
-        self.limit_p4_swap_file      = float(p4.get("swap_file_pct", 50.0))
-        self.limit_p4_crit_avail     = float(p4.get("critical_ram_avail_pct", 4.5))
-        self.limit_p4_crit_swap_file = float(p4.get("critical_swap_file_pct", 75.0))
-        self.confirm_ticks           = max(1, int(p4.get("confirm_ticks", 2)))
+        self.limit_p4_avail          = float(p4.get("ram_avail_pct", 6.0))
+        self.limit_p4_zram           = float(p4.get("zram_pct", 92.0))
+        self.limit_p4_swap_file      = float(p4.get("swap_file_pct", 40.0))
+        self.limit_p4_zram_only_avail = float(p4.get("zram_only_avail_pct", 5.5))
+        self.limit_p4_crit_avail     = float(p4.get("critical_ram_avail_pct", 2.5))
+        self.limit_p4_crit_swap_file = float(p4.get("critical_swap_file_pct", 80.0))
+        self.confirm_ticks           = max(1, int(p4.get("confirm_ticks", 3)))
+        self.emergency_confirm_ticks = max(1, int(p4.get("emergency_confirm_ticks", 2)))
         self.min_victim_mb           = max(1.0, float(p4.get("min_victim_mb", 120.0)))
-        self.post_kill_cooldown_sec  = max(0.0, float(p4.get("post_kill_cooldown_sec", 2.0)))
+        self.post_kill_cooldown_sec  = max(0.0, float(p4.get("post_kill_cooldown_sec", 3.0)))
 
         self.kill_strategy           = str(self.settings.get("kill_strategy", "tiered_anti_freeze"))
 
@@ -178,12 +180,17 @@ class SentinelEngine:
 
     def rule_summary(self, *, has_swap_file: bool = True) -> str:
         """Ringkasan singkat aturan pemicu Phase 4 untuk ditampilkan di UI."""
-        emerg = (
-            f"Avail≤{self.limit_p4_crit_avail:g}% or Swap≥{self.limit_p4_crit_swap_file:g}%"
-            if has_swap_file
-            else f"Avail≤{self.limit_p4_crit_avail:g}%"
+        if has_swap_file:
+            return (
+                f"Tab/App: Avail≤{self.limit_p4_avail:g}% & zRAM≥{self.limit_p4_zram:g}% & "
+                f"Swap≥{self.limit_p4_swap_file:g}% · "
+                f"Emergency: Swap≥{self.limit_p4_crit_swap_file:g}% or "
+                f"(Avail≤{self.limit_p4_crit_avail:g}% & zRAM≥{self.limit_p4_zram:g}%)"
+            )
+        return (
+            f"Tab/App: Avail≤{self.limit_p4_zram_only_avail:g}% & zRAM≥{self.limit_p4_zram:g}% · "
+            f"Emergency: Avail≤{self.limit_p4_crit_avail:g}% & zRAM≥{self.limit_p4_zram:g}%"
         )
-        return f"Tab/App: Avail≤{self.limit_p4_avail:g}% & zRAM≥{self.limit_p4_zram:g}% · Emergency: {emerg}"
 
     # ----------------------------------------------------------
     # FORENSIC LOGGING & ARCHIVE ROTATION
@@ -515,18 +522,25 @@ class SentinelEngine:
             ram_avail_pct = max(0.0, 100.0 - float(ram_pct))
 
         has_swap_file = swap_file_total > 0 or swap_file_pct > 0.0
-        swap_pressure_p4 = (
-            (zram_pct >= self.limit_p4_zram)
-            or (has_swap_file and swap_file_pct >= self.limit_p4_swap_file)
-        )
-        is_critical_last_resort = (
-            ram_avail_pct <= self.limit_p4_crit_avail
-            or (has_swap_file and swap_file_pct >= self.limit_p4_crit_swap_file)
-        )
-        is_phase4 = (
-            (ram_avail_pct <= self.limit_p4_avail and swap_pressure_p4)
-            or is_critical_last_resort
-        )
+        has_zram = zram_total > 0
+        zram_high = (zram_pct >= self.limit_p4_zram) if has_zram else True
+
+        if has_swap_file:
+            normal_p4 = (
+                ram_avail_pct <= self.limit_p4_avail
+                and zram_high
+                and swap_file_pct >= self.limit_p4_swap_file
+            )
+            is_critical_last_resort = (
+                swap_file_pct >= self.limit_p4_crit_swap_file
+                or (ram_avail_pct <= self.limit_p4_crit_avail and zram_high)
+            )
+        else:
+            normal_p4 = (ram_avail_pct <= self.limit_p4_zram_only_avail) and zram_high
+            is_critical_last_resort = (ram_avail_pct <= self.limit_p4_crit_avail) and zram_high
+
+        is_phase4 = normal_p4 or is_critical_last_resort
+        required_ticks = self.emergency_confirm_ticks if is_critical_last_resort else self.confirm_ticks
         is_phase3 = (
             ram_avail_pct <= self.limit_p3_avail
             or (zram_pct >= self.limit_p3_zram and swap_file_pct >= self.limit_p3_swap_file)
@@ -554,15 +568,15 @@ class SentinelEngine:
 
             if self.is_killing:
                 status = f"KILLING...  AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
-            elif self.p4_streak < self.confirm_ticks and not is_critical_last_resort:
+            elif self.p4_streak < required_ticks:
                 status = (
-                    f"CRITICAL ({self.p4_streak}/{self.confirm_ticks})  "
+                    f"CRITICAL ({self.p4_streak}/{required_ticks})  "
                     f"AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
                 )
                 if self.last_logged_phase != 4:
                     self._log_forensic(
                         "PHASE_4", ram_pct, swap_total_pct,
-                        f"Critical pressure ({self.p4_streak}/{self.confirm_ticks}): {kill_reason}",
+                        f"Critical pressure ({self.p4_streak}/{required_ticks}): {kill_reason}",
                     )
             elif in_cooldown:
                 status = f"COOLDOWN...  AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
