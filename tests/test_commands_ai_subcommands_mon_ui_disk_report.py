@@ -497,8 +497,10 @@ def test_tiered_units_and_conditional_badges():
 
     assert disk_report._temp_badge(38.0)[0] == "❄️"
     assert disk_report._temp_badge(78.0)[0] == "🔥"
-    assert disk_report._health_badge(85)[0] == "🟢"
-    assert disk_report._health_badge(15)[0] == "🔴"
+    assert disk_report._health_badge(85)[0] == "😄"
+    assert disk_report._health_badge(15)[0] == "😵"
+    assert disk_report._partition_badge(50.0)[0] == "😌"
+    assert disk_report._partition_badge(96.0)[0] == "🥵"
     assert disk_report._write_rate_badge(50.0)[2] == "Sedang"
 
 
@@ -547,7 +549,7 @@ def test_run_disk_report_non_sudo_graceful_and_sudo_smart(tmp_path: Path, monkey
     assert "38°C" in out_text
     assert "I/O Sejak Boot:" in out_text
     assert "PARTISI TERPASANG" in out_text
-    assert "sudo ai mon disk" in out_text
+    assert "ai mon disk --sudo" in out_text
 
 
 def test_run_disk_report_sudo_time_travel_uses_clean_tiered_format(tmp_path: Path, monkeypatch):

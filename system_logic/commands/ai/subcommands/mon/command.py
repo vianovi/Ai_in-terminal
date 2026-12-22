@@ -113,7 +113,7 @@ def _print_help() -> None:
     print(f"{ansi.c_bold()}EXAMPLES{ansi.c_reset()}")
     print("  ai mon live --interval 0.5 --target 1.1.1.1")
     print("  ai mon batt")
-    print("  sudo ai mon disk --sudo   # Full SMART data")
+    print("  ai mon disk --sudo        # Full SMART data")
     print("  ai mon net google.com")
     print("  ai mon net live 8.8.8.8 --window 60")
     print()

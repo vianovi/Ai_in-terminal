@@ -75,6 +75,7 @@ def test_evaluate_battery_diagnostic_levels():
         {"ok": True, "percent": 72, "plugged": True},
     )
     assert diag_ok.status == "HEALTHY"
+    assert len(diag_ok.notes) >= 2
     assert any("80%" in n for n in diag_ok.notes)
 
     diag_crit = batt_report.evaluate_battery_diagnostic(
@@ -301,3 +302,19 @@ def test_snapshot_same_day_overwrites_and_keeps_history(tmp_path: Path, monkeypa
     assert len(rows) == 2
     assert rows[0] == ("2025-12-28", 83.83)
     assert rows[1][1] == 76.10
+
+
+def test_estimate_time_line_charging_and_discharging_fallback():
+    cap = {"ok": True, "full": 32.0, "unit": "Wh", "charge_limit_pct": 80}
+    # Target 80% = 25.6 Wh, sekarang 17.6 Wh, daya masuk 8.0 W -> ~1 jam 0 mnt
+    est_chg = batt_report._estimate_time_line(
+        cap,
+        {"status_raw": "Charging", "secs_left": -2, "energy_now_wh": 17.6, "battery_in_w": 8.0},
+    )
+    assert est_chg is not None and est_chg[0] == "Cas ke 80%" and "1 jam" in est_chg[1]
+
+    est_dis = batt_report._estimate_time_line(
+        cap,
+        {"status_raw": "Discharging", "secs_left": -1, "energy_now_wh": 16.0, "battery_out_w": 8.0},
+    )
+    assert est_dis is not None and est_dis[0] == "Estimasi Sisa" and "2 jam" in est_dis[1]

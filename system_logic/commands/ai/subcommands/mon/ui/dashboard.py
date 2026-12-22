@@ -1194,7 +1194,7 @@ def run_live_dashboard(argv: List[str]) -> int:
                 else:
                     _ap(f"{ansi.c_dim()}Ctrl+C untuk keluar.{ansi.c_reset()}  "
                         f"{ansi.c_dim()}Tip:{ansi.c_reset()} `ai mon sensors` untuk daftar sensor lengkap.")
-                    _ap(f"{ansi.c_dim()}Tip:{ansi.c_reset()} `sudo ai mon disk` untuk TBW/SMART detail.")
+                    _ap(f"{ansi.c_dim()}Tip:{ansi.c_reset()} `ai mon disk --sudo` untuk TBW/SMART detail.")
                     _ap(f"{ansi.c_dim()}Tip:{ansi.c_reset()} `ai mon help` untuk opsi `--disk` dan tuning layout.")
 
                 sys.stdout.write("\n".join(_out) + "\n")

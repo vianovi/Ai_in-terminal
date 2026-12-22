@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import sys
 from typing import Any
 
 """
@@ -8,7 +10,38 @@ Root command dispatcher.
 Routing: ask | cmd | ai | toolkit | xray
 """
 
-from system_logic.terminal.ansi import print_brief_error, print_info, c_cyan, c_reset, c_dim
+from system_logic.terminal.ansi import print_brief_error, print_info, c_cyan, c_red, c_reset, c_dim
+
+
+_SUDO_SUPPORTED_MON_MODES = frozenset({"disk", "storage", "smart", "batt", "battery", "power"})
+
+
+def _build_sudo_gate_message(argv: list[str]) -> str:
+    clean = [arg for arg in argv if arg != "--sudo"]
+    cmd_display = " ".join(clean) if clean else "ai-term"
+
+    if len(clean) >= 3 and clean[0].strip().lower() == "ai" and clean[1].strip().lower() == "mon":
+        sub = clean[2].strip().lower()
+        if sub in _SUDO_SUPPORTED_MON_MODES:
+            suggested = " ".join([*clean, "--sudo"])
+            return f'Running "{cmd_display}" with sudo is discouraged. Please run "{suggested}" instead.'
+
+    return f'Running "{cmd_display}" with sudo is discouraged. Please run "{cmd_display}" without sudo instead.'
+
+
+def check_root_invocation(argv: list[str]) -> int | None:
+    """Reject root/sudo invocation at the outer gate, Dolphin-style."""
+    geteuid = getattr(os, "geteuid", None)
+    blocked_by_wrapper = os.environ.get("AI_TERM_SUDO_WRAPPER") == "1"
+    if blocked_by_wrapper or (callable(geteuid) and geteuid() == 0):
+        msg = _build_sudo_gate_message(argv)
+        if msg.startswith("Running ") and "with sudo is discouraged." in msg:
+            head, tail = msg.split("with sudo is discouraged.", 1)
+            print(f"{c_red()}{head}with sudo is discouraged.{c_reset()}{tail}", file=sys.stderr)
+        else:
+            print(f"{c_red()}{msg}{c_reset()}", file=sys.stderr)
+        return 1
+    return None
 
 
 def _prog_name() -> str:
@@ -35,6 +68,10 @@ def _root_help() -> None:
 
 
 def dispatch(argv: list[str], cfg: dict[str, Any]) -> int:
+    gate_rc = check_root_invocation(argv)
+    if gate_rc is not None:
+        return gate_rc
+
     if not argv or argv[0] in ("-h", "--help", "help"):
         _root_help()
         return 2

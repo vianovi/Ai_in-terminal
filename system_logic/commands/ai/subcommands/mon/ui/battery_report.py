@@ -175,22 +175,22 @@ def print_battery_help() -> None:
 # Formatting & Conditional Badges
 # ==========================================================
 
-def _draw_health_bar(pct: float, width: int = 12) -> tuple[str, str]:
+def _draw_health_bar(pct: float, width: int = 12, *, color: Optional[str] = None) -> tuple[str, str]:
     val = max(0.0, min(100.0, float(pct)))
     fill = int(width * val / 100.0)
-    col = ansi.c_green() if val >= 80 else (ansi.c_yellow() if val >= 60 else ansi.c_red())
+    col = color or (ansi.c_green() if val >= 80 else (ansi.c_yellow() if val >= 50 else ansi.c_red()))
     bar = f"{col}{'█' * fill}{ansi.c_dim()}{'░' * (width - fill)}{ansi.c_reset()}"
     return bar, col
 
 
 def _health_badge(health_pct: float) -> tuple[str, str, str]:
     if health_pct >= 80.0:
-        return "🟢", ansi.c_green(), "Sangat Baik"
+        return "😄", ansi.c_green(), "Sangat Baik"
     if health_pct >= 65.0:
-        return "🟡", ansi.c_yellow(), "Normal"
+        return "🙂", ansi.c_yellow(), "Normal"
     if health_pct >= 50.0:
-        return "🟠", ansi.c_yellow(), "Mulai Menurun"
-    return "🔴", ansi.c_red(), "Perlu Ganti"
+        return "😕", ansi.c_yellow(), "Mulai Menurun"
+    return "😵", ansi.c_red(), "Perlu Ganti"
 
 
 def _level_badge(pct: int, *, plugged: Optional[bool], status_raw: str) -> tuple[str, str, str]:
@@ -204,18 +204,18 @@ def _level_badge(pct: int, *, plugged: Optional[bool], status_raw: str) -> tuple
     if pct <= 15:
         return "🪫", ansi.c_red(), "Baterai Kritis!"
     if pct <= 30:
-        return "🟠", ansi.c_yellow(), "Baterai Rendah"
+        return "😟", ansi.c_yellow(), "Baterai Rendah"
     return "🔋", ansi.c_green(), "Normal"
 
 
 def _cycle_badge(cycles: int) -> tuple[str, str, str]:
     if cycles >= 800:
-        return "🔴", ansi.c_red(), "Tinggi"
+        return "🥵", ansi.c_red(), "Tinggi"
     if cycles >= 500:
-        return "🟡", ansi.c_yellow(), "Sedang-Tinggi"
+        return "😓", ansi.c_yellow(), "Sedang-Tinggi"
     if cycles >= 200:
-        return "🔵", ansi.c_cyan(), "Normal"
-    return "🟢", ansi.c_green(), "Rendah"
+        return "🔋", ansi.c_cyan(), "Normal"
+    return "🌱", ansi.c_green(), "Rendah"
 
 
 def _status_badge(status: str) -> str:
@@ -224,6 +224,49 @@ def _status_badge(status: str) -> str:
         "ATTENTION": "⚠️ ATTENTION",
         "CRITICAL": "🚨 CRITICAL",
     }.get(status, status)
+
+
+def _estimate_time_line(cap: dict[str, Any], live: dict[str, Any]) -> Optional[tuple[str, str]]:
+    """Hitung estimasi waktu selesai cas atau sisa pakai (pakai psutil atau kalkulasi Wh/W)."""
+    st = str(live.get("status_raw") or "")
+    st_low = st.lower()
+    is_charging = "charg" in st_low and "not charging" not in st_low and "discharg" not in st_low
+    is_discharging = "discharg" in st_low
+
+    secs_raw = live.get("secs_left")
+    if isinstance(secs_raw, int) and secs_raw > 0:
+        est = _format_duration_sec(secs_raw)
+        if est:
+            lbl = "Penuh dalam" if is_charging else "Estimasi Sisa"
+            return lbl, f"⏳ {est}"
+
+    e_now = live.get("energy_now_wh")
+    if not isinstance(e_now, (int, float)):
+        return None
+
+    if is_charging and cap.get("ok") and str(cap.get("unit") or "Wh") == "Wh":
+        w_in = live.get("battery_in_w") or live.get("battery_direction_w")
+        if isinstance(w_in, (int, float)) and float(w_in) > 0.2:
+            lim = cap.get("charge_limit_pct")
+            lim_pct = int(lim) if isinstance(lim, int) and 0 < lim <= 100 else 100
+            target_wh = float(cap["full"]) * (lim_pct / 100.0)
+            if target_wh > float(e_now):
+                secs = int(((target_wh - float(e_now)) / float(w_in)) * 3600)
+                est = _format_duration_sec(secs)
+                if est:
+                    suffix = f" (estimasi ke {lim_pct}%)" if lim_pct < 100 else " (estimasi ke 100%)"
+                    lbl = f"Cas ke {lim_pct}%" if lim_pct < 100 else "Penuh dalam"
+                    return lbl, f"⏳ ~{est}{ansi.c_dim()}{suffix}{ansi.c_reset()}"
+
+    if is_discharging:
+        w_out = live.get("battery_out_w") or live.get("battery_direction_w")
+        if isinstance(w_out, (int, float)) and float(w_out) > 0.2 and float(e_now) > 0:
+            secs = int((float(e_now) / float(w_out)) * 3600)
+            est = _format_duration_sec(secs)
+            if est:
+                return "Estimasi Sisa", f"⏳ ~{est} {ansi.c_dim()}(estimasi daya saat ini){ansi.c_reset()}"
+
+    return None
 
 
 def _format_duration_sec(secs: Optional[int]) -> str:
@@ -285,7 +328,7 @@ def _format_delta_line(metric: str, delta: dict[str, Any], *, unit: str = "%") -
         emo, dcol = "📈", ansi.c_green()
     else:
         diff_s = f"{diff_val:+.2f}{unit}"
-        emo, dcol = "🟢", ansi.c_green()
+        emo, dcol = "✨", ansi.c_green()
 
     if span_days > 0:
         per_day = diff_val / span_days
@@ -324,6 +367,11 @@ def evaluate_battery_diagnostic(cap: dict[str, Any], live: dict[str, Any]) -> Ba
             bump(2, f"Kesehatan baterai kritis ({health:.1f}% vs desain) — pertimbangkan penggantian.")
         elif health < 70.0:
             bump(1, f"Kesehatan baterai mulai menurun ({health:.1f}% vs desain).")
+        elif health < 80.0:
+            cyc_txt = f" setelah {cap['cycle_int']:,} siklus" if isinstance(cap.get("cycle_int"), int) else ""
+            notes.append(f"Kesehatan sel normal ({health:.2f}%{cyc_txt}) — hindari pengosongan hingga <15%.")
+        else:
+            notes.append(f"Kesehatan sel baterai prima ({health:.2f}% vs desain pabrik).")
 
         cyc = cap.get("cycle_int")
         if isinstance(cyc, int):
@@ -333,6 +381,8 @@ def evaluate_battery_diagnostic(cap: dict[str, Any], live: dict[str, Any]) -> Ba
         limit = cap.get("charge_limit_pct")
         if isinstance(limit, int) and limit < 100:
             notes.append(f"Batas cas aktif di {limit}% (Battery Care) untuk memperpanjang umur baterai.")
+        else:
+            notes.append("Aktifkan batas cas 80% (bila didukung laptop) jika sering tersambung ke charger.")
 
     if live.get("ok"):
         pct = live.get("percent")
@@ -356,7 +406,7 @@ def _record_and_compare_battery(
     default_days: int = 30,
 ) -> dict[str, Any]:
     if not cap.get("ok"):
-        return {"comparisons": {}, "dates": []}
+        return {"comparisons": {}, "dates": [], "degradation": ""}
 
     health = round(float(cap["health_pct"]), 2)
     full = round(float(cap["full"]), 2)
@@ -373,6 +423,7 @@ def _record_and_compare_battery(
     today_iso = _date.today().isoformat()
 
     comparisons: dict[str, str] = {}
+    degradation_line = ""
     for mname, val, munit in (
         ("health_pct", health, "%"),
         ("capacity_full", full, f" {unit}"),
@@ -385,9 +436,13 @@ def _record_and_compare_battery(
         delta = _compute_metric_delta(m_map, compare_date=None, default_days=default_days)
         if delta:
             comparisons[mname] = _format_delta_line(mname, delta, unit=munit)
+            if mname == "health_pct" and int(delta.get("span_days") or 0) >= 7:
+                drop_per_month = max(0.0, (-float(delta["diff"]) / int(delta["span_days"])) * 30.0)
+                d_emo, d_col, d_lbl = _degradation_badge(drop_per_month)
+                degradation_line = f"{d_emo} {d_col}{d_lbl}{ansi.c_reset()}"
 
     dates = sorted(item_metrics.get("health_pct", {}).keys())
-    return {"comparisons": comparisons, "dates": dates}
+    return {"comparisons": comparisons, "dates": dates, "degradation": degradation_line}
 
 
 def _read_rapl_with_sudo() -> Optional[float]:
@@ -455,12 +510,12 @@ def _build_history_rows(metrics_map: dict[str, dict[str, float]], limit: Optiona
 
 def _degradation_badge(monthly_drop_pct: float) -> tuple[str, str, str]:
     if monthly_drop_pct <= 0.05:
-        return "🟢", ansi.c_green(), "Stabil"
+        return "✨", ansi.c_green(), "Stabil"
     if monthly_drop_pct < 1.0:
-        return "🟢", ansi.c_green(), f"Degradasi Ringan (-{monthly_drop_pct:.2f}%/bln)"
+        return "🌿", ansi.c_green(), f"Degradasi Ringan (-{monthly_drop_pct:.2f}%/bln)"
     if monthly_drop_pct < 2.5:
-        return "🟡", ansi.c_yellow(), f"Degradasi Sedang (-{monthly_drop_pct:.2f}%/bln)"
-    return "🔴", ansi.c_red(), f"Degradasi Cepat (-{monthly_drop_pct:.2f}%/bln)"
+        return "⚠️", ansi.c_yellow(), f"Degradasi Sedang (-{monthly_drop_pct:.2f}%/bln)"
+    return "🚨", ansi.c_red(), f"Degradasi Cepat (-{monthly_drop_pct:.2f}%/bln)"
 
 
 def _battery_history_insight(entry: dict[str, Any]) -> str:
@@ -493,7 +548,7 @@ def _battery_history_insight(entry: dict[str, Any]) -> str:
 def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> None:
     item_id = entry["item_id"]
     active = entry.get("active", False)
-    dot = "🟢" if active else "⚪"
+    dot = "🔌" if active else "💤"
     status_txt = "Terdeteksi" if active else "Arsip DB"
     col = ansi.c_green() if active else ansi.c_dim()
     unit = entry.get("unit") or "Wh"
@@ -706,7 +761,7 @@ def run_battery_report(args: List[str]) -> int:
     meta_bits = [b for b in (mfg, tech) if b]
     meta_txt = f" {ansi.c_dim()}({', '.join(meta_bits)}){ansi.c_reset()}" if meta_bits else ""
     badge = f"[{diag.color}{_status_badge(diag.status)}{ansi.c_reset()}]"
-    print(f"\n{ansi.tag(model_id, ansi.c_cyan())}{meta_txt}  {badge}")
+    print(f"\n{ansi.tag(model_id, ansi.c_cyan())} 🔌{meta_txt}  {badge}")
 
     if cap.get("ok"):
         health = float(cap["health_pct"])
@@ -715,7 +770,7 @@ def run_battery_report(args: List[str]) -> int:
         unit = str(cap["unit"])
         cyc_int = cap.get("cycle_int")
         h_emo, hcol, h_lbl = _health_badge(health)
-        hbar, _ = _draw_health_bar(health, width=12)
+        hbar, _ = _draw_health_bar(health, width=12, color=hcol)
 
         print(f"  {_lbl('Health', 'primary')}: {h_emo} {hcol}{health:.2f}% ({h_lbl}){ansi.c_reset()}  [{hbar}]  {ansi.c_dim()}(vs desain){ansi.c_reset()}")
         print(f"  {_lbl('Capacity')}: {full:.2f} / {design:.2f} {unit}")
@@ -740,6 +795,8 @@ def run_battery_report(args: List[str]) -> int:
             for key, label in (("health_pct", "Health"), ("capacity_full", "Capacity"), ("cycle_count", "Cycles")):
                 if key in comps:
                     print(f"    • {label:<10}: {comps[key]}")
+            if hist.get("degradation"):
+                print(f"    • {'Tren':<10}: {hist['degradation']}")
             if dates:
                 print(f"    {ansi.c_dim()}Tracking: 📅 {len(dates)} snapshots ({dates[0]} -> {dates[-1]}) · Detail: ai mon batt --history{ansi.c_reset()}")
     else:
@@ -754,20 +811,29 @@ def run_battery_report(args: List[str]) -> int:
         adapter_txt = f"{ansi.c_green()}ONLINE{ansi.c_reset()}" if ac_online is True else (f"{ansi.c_yellow()}OFFLINE{ansi.c_reset()}" if ac_online is False else "N/A")
 
         print(f"\n  {ansi.c_bold()}[ LIVE POWER ]{ansi.c_reset()}")
+        st_low = st.lower()
+        st_col = (
+            ansi.c_green() if "full" in st_low else
+            ansi.c_cyan() if ("charg" in st_low and "not charging" not in st_low and "discharg" not in st_low) else
+            ansi.c_yellow() if "discharg" in st_low else
+            ansi.c_dim()
+        )
+        st_colored = f"{st_col}{st}{ansi.c_reset()}"
         if isinstance(pct, int):
             l_emo, lcol, l_lbl = _level_badge(pct, plugged=live.get("plugged"), status_raw=st)
-            lbar, _ = _draw_health_bar(float(pct), width=12)
-            print(f"  {_lbl('Level', 'primary')}: {l_emo} {lcol}{pct}% ({l_lbl}){ansi.c_reset()}  [{lbar}]  Adapter: {adapter_txt}  Status: {st}")
+            bar_col = ansi.c_red() if pct <= 15 else (ansi.c_yellow() if pct <= 30 else lcol)
+            lbar, _ = _draw_health_bar(float(pct), width=12, color=bar_col)
+            print(f"  {_lbl('Level', 'primary')}: {l_emo} {lcol}{pct}% ({l_lbl}){ansi.c_reset()}  [{lbar}]  Adapter: {adapter_txt}  Status: {st_colored}")
         else:
-            print(f"  {_lbl('Level', 'primary')}: ?  Adapter: {adapter_txt}  Status: {st}")
+            print(f"  {_lbl('Level', 'primary')}: ?  Adapter: {adapter_txt}  Status: {st_colored}")
 
         if live.get("energy_now_wh") is not None:
             print(f"  {_lbl('Tersimpan')}: {live['energy_now_wh']:.2f} Wh")
 
-        est = _format_duration_sec(live.get("secs_left"))
-        if est:
-            est_lbl = "Penuh dalam" if "charg" in st.lower() and "discharg" not in st.lower() else "Estimasi Sisa"
-            print(f"  {_lbl(est_lbl)}: ⏳ {est}")
+        est_pair = _estimate_time_line(cap, live)
+        if est_pair:
+            est_lbl, est_val = est_pair
+            print(f"  {_lbl(est_lbl)}: {est_val}")
 
         direction = str(live.get("battery_direction") or "unknown")
         direction_label = {

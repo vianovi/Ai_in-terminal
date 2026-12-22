@@ -262,6 +262,7 @@ def _collect_partitions_recursive(node: dict[str, Any], out: List[dict[str, Any]
         if name:
             out.append({
                 "name": name,
+                "label": str(child.get("label") or "").strip(),
                 "type": str(child.get("type") or "").strip(),
                 "size_bytes": size_b,
                 "fstype": fstype,
@@ -283,7 +284,7 @@ def lsblk_disks() -> List[dict[str, Any]]:
     cmds = [
         [
             "lsblk", "-J", "-b",
-            "-o", "NAME,MODEL,SIZE,TYPE,TRAN,ROTA,MOUNTPOINT,FSTYPE,FSSIZE,FSUSED,FSAVAIL,FSUSE%,SERIAL,REV,RM",
+            "-o", "NAME,LABEL,MODEL,SIZE,TYPE,TRAN,ROTA,MOUNTPOINT,FSTYPE,FSSIZE,FSUSED,FSAVAIL,FSUSE%,SERIAL,REV,RM",
         ],
         ["lsblk", "-J", "-d", "-o", "NAME,MODEL,SIZE,TYPE,TRAN,ROTA"],
     ]
@@ -605,38 +606,64 @@ def _temp_badge(temp_c: float) -> tuple[str, str, str]:
     if temp_c >= 65:
         return "🌡️", ansi.c_yellow(), "Hangat/Tinggi"
     if temp_c >= 45:
-        return "🟢", ansi.c_cyan(), "Normal"
+        return "😎", ansi.c_cyan(), "Normal"
     return "❄️", ansi.c_green(), "Dingin"
 
 
 def _health_badge(health_pct: int) -> tuple[str, str, str]:
     if health_pct >= 80:
-        return "🟢", ansi.c_green(), "Sangat Baik"
+        return "😄", ansi.c_green(), "Sangat Baik"
     if health_pct >= 50:
-        return "🟡", ansi.c_yellow(), "Normal"
+        return "🙂", ansi.c_yellow(), "Normal"
     if health_pct >= 25:
-        return "🟠", ansi.c_yellow(), "Mulai Menurun"
-    return "🔴", ansi.c_red(), "Kritis!"
+        return "😕", ansi.c_yellow(), "Mulai Menurun"
+    return "😵", ansi.c_red(), "Kritis!"
 
 
 def _write_rate_badge(rate_gb_per_day: float) -> tuple[str, str, str]:
     if rate_gb_per_day > 150.0:
-        return "🔴", ansi.c_red(), "Ekstrem"
+        return "🔥", ansi.c_red(), "Ekstrem"
     if rate_gb_per_day > 70.0:
-        return "🟡", ansi.c_yellow(), "Tinggi"
+        return "💨", ansi.c_yellow(), "Tinggi"
     if rate_gb_per_day >= 25.0:
-        return "🔵", ansi.c_cyan(), "Sedang"
-    return "🟢", ansi.c_green(), "Ringan"
+        return "⚡", ansi.c_cyan(), "Sedang"
+    return "🍃", ansi.c_green(), "Ringan"
 
 
 def _partition_badge(pct: float) -> tuple[str, str, str]:
     if pct >= 95.0:
-        return "🔴", ansi.c_red(), " (Penuh kritis!)"
+        return "🥵", ansi.c_red(), " (Penuh sesak!)"
     if pct >= 85.0:
-        return "🟠", ansi.c_yellow(), " (Hampir penuh)"
+        return "😬", ansi.c_yellow(), " (Hampir penuh)"
     if pct >= 70.0:
-        return "🟡", ansi.c_yellow(), ""
-    return "🟢", ansi.c_green(), ""
+        return "🙂", ansi.c_yellow(), ""
+    return "😌", ansi.c_green(), ""
+
+
+def _draw_colored_bar(pct: float, color: str, width: int = 10) -> str:
+    val = max(0.0, min(100.0, float(pct)))
+    fill = int(width * val / 100.0)
+    return f"{color}{'█' * fill}{ansi.c_dim()}{'░' * (width - fill)}{ansi.c_reset()}"
+
+
+def _partition_display_label(part: dict[str, Any]) -> str:
+    lbl = str(part.get("label") or "").strip()
+    if lbl:
+        return lbl
+    mp = str(part.get("mountpoint") or "").strip()
+    if mp == "/":
+        return "root"
+    if mp == "/home":
+        return "home"
+    if mp == "/boot":
+        return "boot"
+    if mp == "/boot/efi":
+        return "efi"
+    if mp:
+        base = mp.rstrip("/").rsplit("/", 1)[-1]
+        if base:
+            return base
+    return str(part.get("name") or "part")
 
 
 def _status_badge(status: str) -> str:
@@ -1128,12 +1155,18 @@ def evaluate_disk_diagnostic(
                 bump(1, f"Partisi '{mp}' mulai penuh ({pct:.0f}%).")
 
     if not smart.get("available"):
+        if temp_c is not None and temp_c < 65:
+            notes.append(f"Suhu terpantau aman ({temp_c:.0f}°C) dari sensor sistem.")
         if smart.get("permission_denied"):
-            notes.append("SMART penuh butuh hak root (`sudo ai mon disk` atau `ai mon disk --sudo`).")
+            notes.append("SMART penuh butuh hak root (`ai mon disk --sudo`).")
         else:
             notes.append("Data SMART tidak tersedia dari device.")
         if severity == 0:
             return DiskDiagnostic("LIMITED", ansi.c_yellow(), alerts=alerts, notes=notes)
+
+    if severity == 0:
+        notes.append("Kondisi fisik & suhu drive aman tanpa error integritas.")
+        notes.append("Pantau tren penulisan & riwayat umur SSD lewat `ai mon disk --history`.")
 
     if severity >= 2:
         return DiskDiagnostic("CRITICAL", ansi.c_red(), alerts=alerts, notes=notes)
@@ -1301,7 +1334,7 @@ def _render_disk_block(entry: dict[str, Any], *, show_history: bool) -> None:
     serial = smart.get("serial") or disk.get("serial") or "-"
     kind = _media_kind_label(disk, sysfs, smart)
 
-    header = f"\n{ansi.tag(name, ansi.c_cyan())} {ansi.c_dim()}({disk['size']}, {kind}){ansi.c_reset()}"
+    header = f"\n{ansi.tag(name, ansi.c_cyan())} 🔌 {ansi.c_dim()}({disk['size']}, {kind}){ansi.c_reset()}"
     badge = f"[{diag.color}{_status_badge(diag.status)}{ansi.c_reset()}]"
     print(f"{header}  {badge}")
 
@@ -1399,17 +1432,21 @@ def _render_disk_block(entry: dict[str, Any], *, show_history: bool) -> None:
             used_b = p.get("fsused_bytes")
             tot_b = p.get("fssize_bytes")
             if isinstance(pct, (int, float)) and isinstance(used_b, int) and isinstance(tot_b, int):
-                bar = draw_bar(float(pct), width=10, limits={"warn": 80, "crit": 92})
                 p_emo, p_col, p_note = _partition_badge(float(pct))
-                pname = p["name"] if len(p["name"]) <= 14 else (p["name"][:13] + "…")
+                bar = _draw_colored_bar(float(pct), p_col, width=10)
+                lbl_raw = _partition_display_label(p)
+                plabel = lbl_raw if len(lbl_raw) <= 13 else (lbl_raw[:12] + "…")
+                pname = f"({p['name']})"
                 print(
-                    f"    {p_emo} {pname:<14} {fs:<5} {bar} {p_col}{pct:>4.0f}%{ansi.c_reset()}{p_note}  "
+                    f"    {p_emo} {plabel:<13} {ansi.c_dim()}{pname:<11}{ansi.c_reset()} {fs:<5} {bar} {p_col}{pct:>4.0f}%{ansi.c_reset()}{p_note}  "
                     f"{human_bytes(float(used_b))}/{human_bytes(float(tot_b))}  {ansi.c_dim()}{mp}{ansi.c_reset()}"
                 )
             else:
-                pname = p["name"] if len(p["name"]) <= 14 else (p["name"][:13] + "…")
+                lbl_raw = _partition_display_label(p)
+                plabel = lbl_raw if len(lbl_raw) <= 13 else (lbl_raw[:12] + "…")
+                pname = f"({p['name']})"
                 sz = human_bytes(float(p["size_bytes"])) if isinstance(p.get("size_bytes"), int) else "-"
-                print(f"    ⚪ {pname:<14} {fs:<5} {sz:<10} {ansi.c_dim()}{mp}{ansi.c_reset()}")
+                print(f"    💤 {plabel:<13} {ansi.c_dim()}{pname:<11}{ansi.c_reset()} {fs:<5} {sz:<10} {ansi.c_dim()}{mp}{ansi.c_reset()}")
 
     # Time Travel / History
     comps: dict[str, str] = hist.get("comparisons") or {}
@@ -1473,7 +1510,7 @@ def _format_delta_line(
         elif diff_val < 0:
             emo, dcol = "📉", ansi.c_yellow()
         else:
-            emo, dcol = "🟢", ansi.c_green()
+            emo, dcol = "😄", ansi.c_green()
     elif metric == "tbw_gb" and isinstance(extra_rate_gb, (int, float)):
         emo, dcol, rate_lbl = _write_rate_badge(extra_rate_gb)
         rate_txt = f" · {dcol}~{_format_storage_gb(extra_rate_gb)}/hari ({rate_lbl}){ansi.c_reset()}"
@@ -1524,7 +1561,7 @@ def _render_history_block(entry: dict[str, Any], *, full_mode: bool = False) -> 
     item_id = entry["item_id"]
     dev_name = entry.get("dev_name") or ""
     attached = entry.get("attached", False)
-    dot = "🟢" if attached else "⚪"
+    dot = "🔌" if attached else "💤"
     status_txt = f"{dev_name} · Terpasang" if (attached and dev_name) else (f"terakhir {dev_name} · Tidak terpasang" if dev_name else "Tidak terpasang")
     col = ansi.c_green() if attached else ansi.c_dim()
 
@@ -1883,7 +1920,7 @@ def run_disk_report(args: List[str]) -> int:
             f"{ansi.c_yellow()}Info:{ansi.c_reset()} akses SMART/TBW membutuhkan privilege root; "
             f"menampilkan telemetri sysfs + partisi."
         )
-        print(f"  Jalankan: {ansi.c_cyan()}sudo ai mon disk{ansi.c_reset()} atau {ansi.c_cyan()}ai mon disk --sudo{ansi.c_reset()}")
+        print(f"  Jalankan: {ansi.c_cyan()}ai mon disk --sudo{ansi.c_reset()} atau {ansi.c_cyan()}ai mon disk --deep{ansi.c_reset()}")
 
     for entry in entries:
         _render_disk_block(entry, show_history=opts.show_history)
