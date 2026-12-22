@@ -64,6 +64,7 @@ def _sample_ctx(usable: int = 120):
         ),
         "temps": {"cpu": 52.0, "ssd": 35.0, "hdd": 29.0, "wifi": 41.0},
         "fan_rpm": 2100,
+        "fan_state": {"profile": "performance", "pwm_mode": "auto", "boost_rem_sec": None},
         "throttle": {"ok": True, "active": False},
         "sentinel_result": {
             "active": True,
@@ -151,6 +152,7 @@ class Test_commands_ai_subcommands_mon_ui_dashboard(unittest.TestCase):
         self.assertIn("Uncore 2.1W", text)
         self.assertIn("Cut-off 80%", text)
         self.assertIn("To 80%", text)
+        self.assertIn("PERF · Auto", text)
         self.assertIn("Kill Rule", text)
         self.assertIn("Avail≤6% & zRAM≥92% & Swap≥40%", text)
         self.assertIn("Last Kill", text)
@@ -180,6 +182,21 @@ class Test_commands_ai_subcommands_mon_ui_dashboard(unittest.TestCase):
         fan_txt = _strip_ansi([target_module._fan_label(6400)])[0]
         self.assertIn("Racing", fan_txt)
         self.assertIn("6400 RPM", fan_txt)
+
+        boost_badge = _strip_ansi([
+            target_module._format_fan_mode_badge({"profile": "performance", "pwm_mode": "full", "boost_rem_sec": 48})
+        ])[0]
+        self.assertIn("[FULL BOOST 00:48]", boost_badge)
+
+        # Header shows blinking red dot + BOOST ON next to the day on the right, without timer
+        ctx_boost = _sample_ctx(usable=120)
+        ctx_boost["fan_state"] = {"profile": "performance", "pwm_mode": "full", "boost_rem_sec": 48}
+        with patch.object(target_module, "now_ts", return_value="Tuesday | 22:45:00"):
+            boost_lines = _strip_ansi(target_module._build_dashboard_lines(ctx_boost))
+        self.assertIn("BOOST ON · Tuesday | 22:45:00", boost_lines[0])
+        self.assertNotIn("00:48", boost_lines[0])
+        self.assertTrue("🔴" in boost_lines[0] or "⭕" in boost_lines[0])
+        self.assertIn("[FULL BOOST 00:48]", "\n".join(boost_lines))
 
         from system_logic.commands.ai.subcommands.mon.ui import render as mon_render
         with (

@@ -6,6 +6,7 @@ Entry point untuk semua subcommand 'ai mon'.
 from typing import List, Any
 from system_logic.terminal import ansi
 # REMOVED: from . import const  # ← Circular import!
+from .fan import handle_fan_command
 from .ui import (
     run_live_dashboard,
     run_net_live_dashboard,
@@ -75,6 +76,9 @@ def handle(argv: List[str], cfg: dict[str, Any]) -> int:
     elif mode in ("disk", "storage", "smart"):
         return run_disk_report(rest)
 
+    elif mode in ("fan", "cooling", "profile"):
+        return handle_fan_command(rest)
+
     elif mode in ("net", "wifi", "ping", "network"):
         # Check for 'net live' subcommand
         if rest and rest[0].lower() == "live":
@@ -97,6 +101,7 @@ def _print_help() -> None:
     print("  ai mon sensors")
     print("  ai mon batt  [--history] [--compare TARGET] [--full] [--sudo] [--json]")
     print("  ai mon disk  [--sudo|--deep] [--only DEV] [--history] [--compare TARGET] [--full] [--json]")
+    print("  ai mon fan   [quiet|balanced|performance|boost [DURASI]|auto]")
     print("  ai mon net   [target]")
     print("  ai mon net live [target] [--interval N] [--window N]")
     print()
@@ -106,6 +111,7 @@ def _print_help() -> None:
     print("  sensors   : Dump all available sensors")
     print("  batt      : Battery health + history")
     print("  disk      : SMART data + TBW/health history")
+    print("  fan       : Tombol cepat profil BIOS & Fan Boost (auto-revert)")
     print("  net       : Network diagnostics (ping, DNS, WiFi)")
     print("  net live  : Live ping graph")
     print()

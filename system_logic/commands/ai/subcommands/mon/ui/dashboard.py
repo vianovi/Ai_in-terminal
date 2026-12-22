@@ -36,6 +36,7 @@ from ..collectors.network import WiFiReader
 from ..collectors.process import collect_process_stats, collect_top_processes
 from ..collectors.system import collect_swap_breakdown
 from ..config import load_config
+from ..fan import read_fan_control_state
 from ..sentinel import SentinelEngine
 from ..utils import (
     align_lr,
@@ -724,6 +725,39 @@ def _fan_label(rpm: Optional[int]) -> str:
     return f"{lvl} {ansi.c_dim()}({rpm} RPM){ansi.c_reset()}"
 
 
+def _format_fan_mode_badge(fan_state: Optional[Dict[str, Any]]) -> str:
+    """Format badge live profil BIOS + mode PWM/Boost tanpa butuh restart dashboard."""
+    if not isinstance(fan_state, dict):
+        return ""
+    prof = str(fan_state.get("profile") or "").strip().lower()
+    pwm_mode = str(fan_state.get("pwm_mode") or "").strip().lower()
+    rem = fan_state.get("boost_rem_sec")
+
+    prof_map = {
+        "quiet": ("QUIET", ansi.c_cyan()),
+        "balanced": ("BAL", ansi.c_green()),
+        "performance": ("PERF", ansi.c_yellow()),
+    }
+    p_lbl, p_col = prof_map.get(prof, (prof.upper(), ansi.c_dim()))
+
+    if pwm_mode == "full":
+        if isinstance(rem, int) and rem > 0:
+            timer_s = f"{rem // 60:02d}:{rem % 60:02d}"
+            tag = f"{ansi.c_red()}{ansi.c_bold()}[FULL BOOST {timer_s}]{ansi.c_reset()}"
+        else:
+            tag = f"{ansi.c_red()}{ansi.c_bold()}[FULL Manual]{ansi.c_reset()}"
+        return f" {tag}"
+
+    bits: List[str] = []
+    if p_lbl:
+        bits.append(f"{p_col}{p_lbl}{ansi.c_reset()}")
+    if pwm_mode == "auto":
+        bits.append(f"{ansi.c_dim()}Auto{ansi.c_reset()}")
+    if not bits:
+        return ""
+    return " [" + f"{ansi.c_dim()} · {ansi.c_reset()}".join(bits) + "]"
+
+
 def _usage_emoji(pct: float, warn: float = 70.0, crit: float = 90.0) -> str:
     if pct >= crit:
         return "🥵"
@@ -1070,9 +1104,17 @@ def _build_dashboard_lines(ctx: Dict[str, Any]) -> List[str]:
         cpu_warn=cpu_warn,
         swap_ssd_pct=swap_ssd_pct,
     )
+    fan_st = ctx.get("fan_state") or {}
+    boost_badge = ""
+    if str(fan_st.get("pwm_mode") or "").lower() == "full":
+        blink_dot = "🔴" if int(time.time()) % 2 == 0 else "⭕"
+        if ansi.c_red():
+            blink_dot = f"\x1b[5m{blink_dot}\x1b[25m"
+        boost_badge = f"{blink_dot} {ansi.c_red()}{ansi.c_bold()}BOOST ON{ansi.c_reset()} {ansi.c_dim()}·{ansi.c_reset()} "
+
     _ap(align_lr(
         f"{ansi.c_cyan()}{ansi.c_bold()}AI MON{ansi.c_reset()} {ansi.c_dim()}• Live Cockpit{ansi.c_reset()}  {badge}",
-        f"{ansi.c_dim()}{now_ts()} · {ctx['interval']:.1f}s{ansi.c_reset()}",
+        f"{boost_badge}{ansi.c_dim()}{now_ts()} · {ctx['interval']:.1f}s{ansi.c_reset()}",
         usable,
     ))
 
@@ -1229,7 +1271,7 @@ def _build_dashboard_lines(ctx: Dict[str, Any]) -> List[str]:
         _ap(_kv("TEMP", f"CPU {cpu_t_txt} · NVMe {ssd_t_txt}", bold=True))
         sub_bits = ([f"HDD {hdd_val}"] if ctx.get("show_hdd_temp") else []) + [f"WiFi {wifi_t_txt}"]
         _ap(_kv("Storage/WiFi", " · ".join(sub_bits)))
-    _ap(_kv("Fan/Throt", f"{_fan_label(ctx['fan_rpm'])} · Throttle {th_txt}"))
+    _ap(_kv("Fan/Throt", f"{_fan_label(ctx['fan_rpm'])}{_format_fan_mode_badge(ctx.get('fan_state'))} · Throttle {th_txt}"))
     _ap(_format_guard_line(sentinel_res, ram_avail_gib))
 
     rule_txt = str(sentinel_res.get("rule_summary") or "").strip()
@@ -1533,7 +1575,10 @@ def run_live_dashboard(argv: List[str]) -> int:
                     last_hw = now_m
 
                 temps = _read_key_temps(include_hdd=show_hdd_temp, cached_hdd=cached_hdd_temp)
+                fan_state = read_fan_control_state()
                 fan_rpm = _read_fan_rpm()
+                if fan_rpm is None and isinstance(fan_state.get("fan_rpm"), int):
+                    fan_rpm = int(fan_state["fan_rpm"])
                 power = _read_power(power_reader)
                 wifi = WiFiReader.read()
                 th = thr.read()
@@ -1687,6 +1732,7 @@ def run_live_dashboard(argv: List[str]) -> int:
                     "top_mem_rows": top_mem_rows,
                     "temps": temps,
                     "fan_rpm": fan_rpm,
+                    "fan_state": fan_state,
                     "throttle": th,
                     "sentinel_result": sentinel_result,
                     "power": power,
