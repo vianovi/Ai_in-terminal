@@ -14,6 +14,9 @@ Functions:
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -36,7 +39,7 @@ class RaplPowerReader:
     """
 
     def __init__(self, package_path: Optional[Path] = None) -> None:
-        self._package_path = package_path or self._find_package()
+        self._package_path = package_path if package_path is not None else self._find_package()
         self._last_energy_uj: Optional[float] = None
         self._last_time: Optional[float] = None
         self.status = "unavailable" if self._package_path is None else "sampling"
@@ -54,28 +57,76 @@ class RaplPowerReader:
         return None
 
     @staticmethod
+    def find_subdomain(target_name: str) -> Optional[Path]:
+        """Locate an Intel RAPL powercap domain/subdomain matching target_name."""
+        base = Path("/sys/class/powercap")
+        if not base.exists():
+            return None
+        for entry in sorted(base.glob("intel-rapl*")):
+            name_file = entry / "name"
+            energy_file = entry / "energy_uj"
+            if not (name_file.is_file() and energy_file.is_file()):
+                continue
+            try:
+                if name_file.read_text().strip().lower() == target_name.lower():
+                    return entry
+            except OSError:
+                continue
+        return None
+
+    @staticmethod
+    def read_tdp_limits() -> Dict[str, Optional[float]]:
+        """Read readable PL1/PL2 TDP limits (Watts) from powercap sysfs without root."""
+        limits: Dict[str, Optional[float]] = {
+            "pl1_w": None,
+            "pl2_w": None,
+            "mmio_pl1_w": None,
+            "mmio_pl2_w": None,
+        }
+
+        def _read_uw(p: Path) -> Optional[float]:
+            try:
+                v = float(p.read_text().strip())
+                return round(v / 1_000_000.0, 1) if v > 0 else None
+            except (OSError, ValueError):
+                return None
+
+        pkg = RaplPowerReader._find_package()
+        if pkg is not None:
+            limits["pl1_w"] = _read_uw(pkg / "constraint_0_power_limit_uw")
+            limits["pl2_w"] = _read_uw(pkg / "constraint_1_power_limit_uw")
+
+        mmio = Path("/sys/class/powercap/intel-rapl-mmio:0")
+        if mmio.exists():
+            limits["mmio_pl1_w"] = _read_uw(mmio / "constraint_0_power_limit_uw")
+            limits["mmio_pl2_w"] = _read_uw(mmio / "constraint_1_power_limit_uw")
+        return limits
+
+    @staticmethod
     def _read_float(path: Path) -> Optional[float]:
         try:
             return float(path.read_text().strip())
         except (OSError, ValueError):
             return None
 
-    def read(self) -> Optional[float]:
-        """Return package watts, or ``None`` until a valid delta is available."""
+    def read_from_value(
+        self,
+        energy_uj: Optional[float],
+        now: Optional[float] = None,
+        *,
+        max_range_uj: Optional[float] = None,
+    ) -> Optional[float]:
+        """Compute watts from a sampled energy_uj counter using delta energy / delta time."""
         path = self._package_path
-        if path is None:
-            return None
-
-        energy_uj = self._read_float(path / "energy_uj")
-        now = time.monotonic()
+        sample_time = time.monotonic() if now is None else now
         if energy_uj is None:
-            self.status = "permission_denied_or_unreadable"
+            self.status = "permission_denied_or_unreadable" if path is not None else "unavailable"
             return None
 
         previous_energy = self._last_energy_uj
         previous_time = self._last_time
         self._last_energy_uj = energy_uj
-        self._last_time = now
+        self._last_time = sample_time
 
         if previous_energy is None or previous_time is None:
             self.status = "sampling"
@@ -83,20 +134,28 @@ class RaplPowerReader:
 
         delta_energy_uj = energy_uj - previous_energy
         if delta_energy_uj < 0:
-            # RAPL counters wrap at max_energy_range_uj.
-            max_range = self._read_float(path / "max_energy_range_uj")
+            max_range = max_range_uj
+            if max_range is None and path is not None:
+                max_range = self._read_float(path / "max_energy_range_uj")
             if max_range is None or max_range <= 0:
                 return None
             delta_energy_uj += max_range
 
-        delta_time = now - previous_time
+        delta_time = sample_time - previous_time
         if delta_time <= 0 or delta_energy_uj < 0:
             self.status = "invalid_delta"
             return None
 
-        # µJ / s = µW; divide by 1e6 to get W.
         self.status = "ok"
         return round((delta_energy_uj / delta_time) / 1_000_000.0, 3)
+
+    def read(self) -> Optional[float]:
+        """Return package watts, or ``None`` until a valid delta is available."""
+        path = self._package_path
+        if path is None:
+            return None
+        energy_uj = self._read_float(path / "energy_uj")
+        return self.read_from_value(energy_uj)
 
 
 # PowerReader — Battery health + live power via sysfs
@@ -115,10 +174,68 @@ class PowerReader:
         live = pr.read()                   # percent, status, watt, volt, amp
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, use_sudo: bool = False) -> None:
+        self._use_sudo = use_sudo
         self._batt_path: Optional[Path] = self._find_battery()
         self._ac_path: Optional[Path] = self._find_ac_adapter()
         self._rapl = RaplPowerReader()
+        core_path = RaplPowerReader.find_subdomain("core")
+        uncore_path = RaplPowerReader.find_subdomain("uncore")
+        psys_path = RaplPowerReader.find_subdomain("psys")
+        self._rapl_core = RaplPowerReader(core_path) if core_path is not None else None
+        self._rapl_uncore = RaplPowerReader(uncore_path) if uncore_path is not None else None
+        self._rapl_psys = RaplPowerReader(psys_path) if psys_path is not None else None
+        self._tdp_limits = RaplPowerReader.read_tdp_limits()
+
+    def _read_rapl_sudo_batch(self) -> Dict[str, Optional[float]]:
+        """Batch-read all active RAPL energy_uj counters in one fast sudo -n call."""
+        out: Dict[str, Optional[float]] = {
+            "pkg": None,
+            "core": None,
+            "uncore": None,
+            "psys": None,
+        }
+        if not (self._use_sudo and shutil.which("sudo") and os.geteuid() != 0):
+            return out
+
+        readers: List[tuple[str, RaplPowerReader, Path]] = []
+        for key, reader in (
+            ("pkg", self._rapl),
+            ("core", self._rapl_core),
+            ("uncore", self._rapl_uncore),
+            ("psys", self._rapl_psys),
+        ):
+            if reader is not None and reader._package_path is not None:
+                e_path = reader._package_path / "energy_uj"
+                if e_path.is_file():
+                    readers.append((key, reader, e_path))
+
+        if not readers:
+            return out
+
+        paths_str = [str(item[2]) for item in readers]
+        try:
+            proc = subprocess.run(
+                ["sudo", "-n", "head", "-n", "1", "-q", *paths_str],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                check=False,
+            )
+            now = time.monotonic()
+            if proc.returncode == 0 and proc.stdout:
+                lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+                if len(lines) == len(readers):
+                    for (key, reader, _epath), val_str in zip(readers, lines):
+                        try:
+                            val = float(val_str)
+                        except ValueError:
+                            val = None
+                        out[key] = reader.read_from_value(val, now)
+                    return out
+        except Exception:
+            pass
+        return out
 
     @staticmethod
     def _find_battery() -> Optional[Path]:
@@ -259,16 +376,50 @@ class PowerReader:
             "package_power_str": "N/A",
             "package_power_source": "unavailable",
             "package_power_status": self._rapl.status,
+            "core_power_w": None,
+            "core_power_str": "N/A",
+            "uncore_power_w": None,
+            "uncore_power_str": "N/A",
+            "psys_power_w": None,
+            "psys_power_str": "N/A",
+            "pl1_w": self._tdp_limits.get("pl1_w"),
+            "pl2_w": self._tdp_limits.get("pl2_w"),
+            "mmio_pl1_w": self._tdp_limits.get("mmio_pl1_w"),
+            "mmio_pl2_w": self._tdp_limits.get("mmio_pl2_w"),
         }
 
-        # RAPL is independent of battery presence and measures package power.
+        # RAPL is independent of battery presence and measures package/core/uncore power.
         package_w = self._rapl.read()
+        core_w: Optional[float] = None
+        uncore_w: Optional[float] = None
+        psys_w: Optional[float] = None
+
+        if self._rapl.status == "permission_denied_or_unreadable":
+            if self._use_sudo:
+                sudo_domains = self._read_rapl_sudo_batch()
+                package_w = sudo_domains["pkg"]
+                core_w = sudo_domains["core"]
+                uncore_w = sudo_domains["uncore"]
+                psys_w = sudo_domains["psys"]
+        else:
+            core_w = self._rapl_core.read() if self._rapl_core is not None else None
+            uncore_w = self._rapl_uncore.read() if self._rapl_uncore is not None else None
+            psys_w = self._rapl_psys.read() if self._rapl_psys is not None else None
+
         res["package_power_status"] = self._rapl.status
         if package_w is not None:
             res["package_power_w"] = package_w
             res["package_power_str"] = f"{package_w:.2f} W"
             res["package_power_source"] = "intel_rapl"
-            res["package_power_status"] = self._rapl.status
+        if core_w is not None:
+            res["core_power_w"] = core_w
+            res["core_power_str"] = f"{core_w:.2f} W"
+        if uncore_w is not None:
+            res["uncore_power_w"] = uncore_w
+            res["uncore_power_str"] = f"{uncore_w:.2f} W"
+        if psys_w is not None:
+            res["psys_power_w"] = psys_w
+            res["psys_power_str"] = f"{psys_w:.2f} W"
 
         batt = self._batt_path
         if batt is None:

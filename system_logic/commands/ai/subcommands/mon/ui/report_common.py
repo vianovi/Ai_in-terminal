@@ -167,3 +167,81 @@ def build_compare_summary_label(
                 fallback_note = ", data terlama"
         return f"{head} · aktual: {ref_dt} -> {lat_dt} ({span} hari{fallback_note})"
     return head
+
+
+def format_duration_sec(secs: Optional[int], *, lang: str = "id") -> str:
+    """Format duration seconds into concise hours/minutes string."""
+    if secs is None or secs <= 0:
+        return ""
+    mins = int(secs // 60)
+    hours, rem_m = divmod(mins, 60)
+    if lang == "en":
+        if hours >= 24:
+            days, rem_h = divmod(hours, 24)
+            return f"{days}d {rem_h}h"
+        if hours > 0:
+            return f"{hours}h {rem_m}m"
+        return f"{rem_m}m"
+    if hours >= 24:
+        days, rem_h = divmod(hours, 24)
+        return f"{days} hari {rem_h} jam"
+    if hours > 0:
+        return f"{hours} jam {rem_m} mnt"
+    return f"{rem_m} mnt"
+
+
+def estimate_battery_time(
+    cap: dict[str, Any],
+    live: dict[str, Any],
+    *,
+    lang: str = "id",
+) -> Optional[tuple[str, str]]:
+    """Hitung estimasi waktu selesai cas atau sisa pakai (pakai psutil atau kalkulasi Wh/W)."""
+    st = str(live.get("status_raw") or "")
+    st_low = st.lower()
+    is_charging = "charg" in st_low and "not charging" not in st_low and "discharg" not in st_low
+    is_discharging = "discharg" in st_low
+
+    secs_raw = live.get("secs_left")
+    if isinstance(secs_raw, int) and secs_raw > 0:
+        est = format_duration_sec(secs_raw, lang=lang)
+        if est:
+            if lang == "en":
+                lbl = "Full in" if is_charging else "Est. Left"
+            else:
+                lbl = "Penuh dalam" if is_charging else "Estimasi Sisa"
+            return lbl, f"⏳ {est}"
+
+    e_now = live.get("energy_now_wh")
+    if not isinstance(e_now, (int, float)):
+        return None
+
+    if is_charging and cap.get("ok") and str(cap.get("unit") or "Wh") == "Wh":
+        w_in = live.get("battery_in_w") or live.get("battery_direction_w")
+        if isinstance(w_in, (int, float)) and float(w_in) > 0.2:
+            lim = cap.get("charge_limit_pct")
+            lim_pct = int(lim) if isinstance(lim, int) and 0 < lim <= 100 else 100
+            target_wh = float(cap["full"]) * (lim_pct / 100.0)
+            if target_wh > float(e_now):
+                secs = int(((target_wh - float(e_now)) / float(w_in)) * 3600)
+                est = format_duration_sec(secs, lang=lang)
+                if est:
+                    if lang == "en":
+                        suffix = f" (est. to {lim_pct}%)" if lim_pct < 100 else " (est. to 100%)"
+                        lbl = f"To {lim_pct}%" if lim_pct < 100 else "Full in"
+                    else:
+                        suffix = f" (estimasi ke {lim_pct}%)" if lim_pct < 100 else " (estimasi ke 100%)"
+                        lbl = f"Cas ke {lim_pct}%" if lim_pct < 100 else "Penuh dalam"
+                    return lbl, f"⏳ ~{est}{ansi.c_dim()}{suffix}{ansi.c_reset()}"
+
+    if is_discharging:
+        w_out = live.get("battery_out_w") or live.get("battery_direction_w")
+        if isinstance(w_out, (int, float)) and float(w_out) > 0.2 and float(e_now) > 0:
+            secs = int((float(e_now) / float(w_out)) * 3600)
+            est = format_duration_sec(secs, lang=lang)
+            if est:
+                if lang == "en":
+                    return "Est. Left", f"⏳ ~{est} {ansi.c_dim()}(est. at current draw){ansi.c_reset()}"
+                return "Estimasi Sisa", f"⏳ ~{est} {ansi.c_dim()}(estimasi daya saat ini){ansi.c_reset()}"
+
+    return None

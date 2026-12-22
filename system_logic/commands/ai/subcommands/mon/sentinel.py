@@ -139,16 +139,17 @@ class SentinelEngine:
         p3 = t.get("phase3_swap_active", {})
         p4 = t.get("phase4_danger",      {})
 
-        self.limit_p1_ram            = float(p1.get("ram_pct", 75.0))
-        self.limit_p2_ram            = float(p2.get("ram_pct", 82.0))
+        self.limit_p1_ram            = float(p1.get("ram_pct", 78.0))
+        self.limit_p2_ram            = float(p2.get("ram_pct", 84.0))
         self.limit_p3_avail          = float(p3.get("ram_avail_pct", 12.0))
         self.limit_p3_zram           = float(p3.get("zram_pct", 85.0))
         self.limit_p3_swap_file      = float(p3.get("swap_file_pct", 25.0))
 
         self.limit_p4_avail          = float(p4.get("ram_avail_pct", 7.0))
-        self.limit_p4_swap_file      = float(p4.get("swap_file_pct", 60.0))
+        self.limit_p4_zram           = float(p4.get("zram_pct", p4.get("zram_fallback_pct", 85.0)))
+        self.limit_p4_swap_file      = float(p4.get("swap_file_pct", 50.0))
         self.limit_p4_crit_avail     = float(p4.get("critical_ram_avail_pct", 4.5))
-        self.limit_p4_crit_swap_file = float(p4.get("critical_swap_file_pct", 80.0))
+        self.limit_p4_crit_swap_file = float(p4.get("critical_swap_file_pct", 75.0))
         self.confirm_ticks           = max(1, int(p4.get("confirm_ticks", 2)))
         self.min_victim_mb           = max(1.0, float(p4.get("min_victim_mb", 120.0)))
         self.post_kill_cooldown_sec  = max(0.0, float(p4.get("post_kill_cooldown_sec", 2.0)))
@@ -171,8 +172,18 @@ class SentinelEngine:
         self.last_logged_phase: int  = 0
         self.p4_streak: int          = 0
         self.last_kill_time: float   = 0.0
+        self.last_action_summary: str = ""
         self.is_killing              = False
         self.status_message          = "SLEEP"
+
+    def rule_summary(self, *, has_swap_file: bool = True) -> str:
+        """Ringkasan singkat aturan pemicu Phase 4 untuk ditampilkan di UI."""
+        emerg = (
+            f"Avail≤{self.limit_p4_crit_avail:g}% or Swap≥{self.limit_p4_crit_swap_file:g}%"
+            if has_swap_file
+            else f"Avail≤{self.limit_p4_crit_avail:g}%"
+        )
+        return f"Tab/App: Avail≤{self.limit_p4_avail:g}% & zRAM≥{self.limit_p4_zram:g}% · Emergency: {emerg}"
 
     # ----------------------------------------------------------
     # FORENSIC LOGGING & ARCHIVE ROTATION
@@ -460,6 +471,8 @@ class SentinelEngine:
                 "phase":       "DISABLED",
                 "ram_pct":     ram_pct,
                 "swap_pct":    swap_total_pct,
+                "rule_summary": self.rule_summary(),
+                "last_action":  self.last_action_summary,
             }
 
         now         = time.time()
@@ -501,13 +514,18 @@ class SentinelEngine:
         except Exception:
             ram_avail_pct = max(0.0, 100.0 - float(ram_pct))
 
+        has_swap_file = swap_file_total > 0 or swap_file_pct > 0.0
+        swap_pressure_p4 = (
+            (zram_pct >= self.limit_p4_zram)
+            or (has_swap_file and swap_file_pct >= self.limit_p4_swap_file)
+        )
         is_critical_last_resort = (
             ram_avail_pct <= self.limit_p4_crit_avail
-            or swap_file_pct >= self.limit_p4_crit_swap_file
+            or (has_swap_file and swap_file_pct >= self.limit_p4_crit_swap_file)
         )
         is_phase4 = (
-            ram_avail_pct <= self.limit_p4_avail
-            or swap_file_pct >= self.limit_p4_swap_file
+            (ram_avail_pct <= self.limit_p4_avail and swap_pressure_p4)
+            or is_critical_last_resort
         )
         is_phase3 = (
             ram_avail_pct <= self.limit_p3_avail
@@ -557,6 +575,11 @@ class SentinelEngine:
                         vname = "unknown"
                     tier_tag = "TAB" if tier == "TAB" else ("PRIO" if tier == "PRIO" else "APP")
                     status = f"KILLING {tier_tag} {vname} ({v_mb:.0f}MB)  AVAIL:{ram_avail_pct:.1f}%"
+                    ts_short = datetime.datetime.now().strftime("%H:%M:%S")
+                    self.last_action_summary = (
+                        f"[{ts_short}] {tier_tag} {vname} ({v_mb:.0f}MB) @ "
+                        f"Avail {ram_avail_pct:.1f}%, Swap {swap_file_pct:.1f}%"
+                    )
                     self._log_forensic(
                         "PHASE_4", ram_pct, swap_total_pct,
                         f"DANGER [{tier_tag}] — killing {vname} ({v_mb:.0f}MB). {kill_reason}",
@@ -635,4 +658,6 @@ class SentinelEngine:
             "ram_avail_pct":  ram_avail_pct,
             "zram_pct":       zram_pct,
             "swap_file_pct":  swap_file_pct,
+            "rule_summary":   self.rule_summary(has_swap_file=has_swap_file),
+            "last_action":    self.last_action_summary,
         }

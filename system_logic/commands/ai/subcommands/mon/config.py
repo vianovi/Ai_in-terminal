@@ -46,10 +46,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # --------------------------------------------------
         "thresholds": {
             "phase1_watch": {
-                "ram_pct": 75.0,               # RAM fisik >= 75% (UI WATCH saja, tidak log)
+                "ram_pct": 78.0,               # RAM fisik >= 78% (UI WATCH saja, tidak log)
             },
             "phase2_warn": {
-                "ram_pct": 82.0,               # RAM fisik >= 82% -> mulai tulis log
+                "ram_pct": 84.0,               # RAM fisik >= 84% -> mulai tulis log
             },
             "phase3_swap_active": {
                 "ram_avail_pct": 12.0,         # available RAM <= 12% (~1.8 GB)
@@ -57,10 +57,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 "swap_file_pct": 25.0,
             },
             "phase4_danger": {
-                "ram_avail_pct":          7.0,   # available RAM <= 7% (~1.05 GB)
-                "swap_file_pct":          60.0,  # atau swapfile >= 60% (~1.2 GB pada 2 GB)
-                "critical_ram_avail_pct": 4.5,   # darurat ekstrem: priority_apps boleh di-kill
-                "critical_swap_file_pct": 80.0,  # darurat ekstrem swapfile >= 80%
+                "ram_avail_pct":          7.0,   # Patokan utama: sisa RAM ~1 GB (<= 7%)
+                "zram_pct":               85.0,  # Kondisi 2 (AND) longgar: zRAM >= 85%
+                "swap_file_pct":          50.0,  # Fallback opsional bila swapfile disk ada & >= 50%
+                "critical_ram_avail_pct": 4.5,   # Darurat mutlak (OR): priority_apps boleh di-kill
+                "critical_swap_file_pct": 75.0,  # Darurat mutlak swapfile >= 75% (bila ada)
                 "confirm_ticks":          2,     # konfirmasi berturut-turut anti-spike
                 "min_victim_mb":          120.0, # abaikan proses kecil < 120 MB
                 "post_kill_cooldown_sec": 2.0,   # jeda antar eksekusi kill
@@ -103,9 +104,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
 
     "ui": {
-        "refresh_rate": 1.0,
-        "show_disks":   True,
-        "compact_mode": False,
+        "refresh_rate":  1.0,
+        "show_disks":    True,
+        "show_hdd_temp": True,
+        "compact_mode":  False,
 
         "limits": {
             "cpu_warn":  70,

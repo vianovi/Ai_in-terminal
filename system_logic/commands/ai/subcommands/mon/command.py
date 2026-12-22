@@ -93,7 +93,7 @@ def _print_help() -> None:
     print()
 
     print(f"{ansi.c_bold()}USAGE{ansi.c_reset()}")
-    print("  ai mon live [--interval N] [--compact] [--target HOST] [--no-disks] [--maxwidth N]")
+    print("  ai mon live [--interval N] [--compact] [--target HOST] [--no-disks] [--maxwidth N] [--sudo]")
     print("  ai mon sensors")
     print("  ai mon batt  [--history] [--compare TARGET] [--full] [--sudo] [--json]")
     print("  ai mon disk  [--sudo|--deep] [--only DEV] [--history] [--compare TARGET] [--full] [--json]")
@@ -102,7 +102,7 @@ def _print_help() -> None:
     print()
 
     print(f"{ansi.c_bold()}COMMANDS{ansi.c_reset()}")
-    print("  live      : Real-time HUD (CPU, RAM, Network, Thermals)")
+    print("  live      : Real-time HUD (CPU, RAM, Net, Thermal, Power/TDP, Sentinel)")
     print("  sensors   : Dump all available sensors")
     print("  batt      : Battery health + history")
     print("  disk      : SMART data + TBW/health history")

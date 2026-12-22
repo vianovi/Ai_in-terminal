@@ -14,8 +14,8 @@ def _test_config(tmp_path: Path, max_file_mb: float = 5.0) -> dict:
             "log_path": str(tmp_path / "mon_logs" / "sentinel.log"),
             "archive_path": str(tmp_path / "mon_log-archive"),
             "thresholds": {
-                "phase1_watch": {"ram_pct": 75.0},
-                "phase2_warn": {"ram_pct": 82.0},
+                "phase1_watch": {"ram_pct": 78.0},
+                "phase2_warn": {"ram_pct": 84.0},
                 "phase3_swap_active": {
                     "ram_avail_pct": 12.0,
                     "zram_pct": 85.0,
@@ -23,9 +23,10 @@ def _test_config(tmp_path: Path, max_file_mb: float = 5.0) -> dict:
                 },
                 "phase4_danger": {
                     "ram_avail_pct": 7.0,
-                    "swap_file_pct": 60.0,
+                    "zram_pct": 85.0,
+                    "swap_file_pct": 50.0,
                     "critical_ram_avail_pct": 4.5,
-                    "critical_swap_file_pct": 80.0,
+                    "critical_swap_file_pct": 75.0,
                     "confirm_ticks": 2,
                     "min_victim_mb": 120.0,
                     "post_kill_cooldown_sec": 2.0,
@@ -83,7 +84,7 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             ):
                 eng = target_module.SentinelEngine()
                 res0 = eng.tick(50.0, 0.0, [])
-                res1 = eng.tick(76.5, 0.0, [])
+                res1 = eng.tick(79.0, 0.0, [])
                 self.assertEqual(res0["alert_level"], 0)
                 self.assertEqual(res1["alert_level"], 1)
                 self.assertFalse(eng.log_path.exists())
@@ -96,11 +97,11 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             cfg = _test_config(tmp)
             with (
                 patch.object(target_module.config, "load_config", return_value=cfg),
-                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(13.3, 16.0, avail_gb=2.5)),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(13.6, 16.0, avail_gb=2.4)),
                 patch.object(target_module.SentinelEngine, "_get_top_hogs", return_value=[("brave", 900.0, 111)]),
             ):
                 eng = target_module.SentinelEngine()
-                res2 = eng.tick(83.0, 5.0, [])
+                res2 = eng.tick(85.0, 5.0, [])
                 self.assertEqual(res2["alert_level"], 2)
 
             with (
@@ -193,14 +194,26 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
                 patch.object(target_module.SentinelEngine, "_execute_kill") as mock_kill,
             ):
                 eng = target_module.SentinelEngine()
-                res1 = eng.tick(93.0, 40.0, [{"name": "SWAP", "pct": 40.0, "total": 1000, "used": 400}])
-                self.assertEqual(res1["alert_level"], 4)
-                self.assertIn("CRITICAL (1/2)", res1["status"])
+                # Avail <= 7% when zRAM < 85% and Swap < 50% stays in Phase 3 (no premature snap!)
+                res_wait = eng.tick(93.8, 30.0, [
+                    {"name": "zRAM", "pct": 70.0, "total": 8000, "used": 5600},
+                    {"name": "SWAP", "pct": 0.0, "total": 2000, "used": 0},
+                ])
+                self.assertEqual(res_wait["alert_level"], 3)
                 mock_kill.assert_not_called()
 
-                res2 = eng.tick(93.5, 45.0, [{"name": "SWAP", "pct": 45.0, "total": 1000, "used": 450}])
+                # Now Avail <= 7% AND zRAM >= 85% (even with no swapfile!) -> Phase 4 streak 1/2, then kill on 2/2
+                res1 = eng.tick(93.5, 45.0, [{"name": "zRAM", "pct": 88.0, "total": 8000, "used": 7040}])
+                self.assertEqual(res1["alert_level"], 4)
+                self.assertIn("CRITICAL (1/2)", res1["status"])
+                self.assertNotIn("Swap≥", res1["rule_summary"])
+                mock_kill.assert_not_called()
+
+                res2 = eng.tick(93.6, 46.0, [{"name": "zRAM", "pct": 89.0, "total": 8000, "used": 7120}])
                 self.assertEqual(res2["alert_level"], 4)
                 self.assertIn("KILLING TAB", res2["status"])
+                self.assertIn("TAB Isolated Web Co (800MB)", res2["last_action"])
+                self.assertIn("Avail≤7% & zRAM≥85%", res2["rule_summary"])
                 mock_kill.assert_called_once()
 
     def test_log_rotates_to_dated_archive_files_at_size_limit(self):
