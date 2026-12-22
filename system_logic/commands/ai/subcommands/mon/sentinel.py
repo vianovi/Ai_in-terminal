@@ -9,24 +9,22 @@ Arsitektur:
     - Sentinel hanya mengevaluasi data dan mengambil tindakan.
     - Status dikembalikan ke dashboard untuk ditampilkan di UI.
 
-5-PHASE MODEL:
-    Phase 0 (SLEEP)       : Semua normal, sentinel tidur.
-    Phase 1 (WATCH)       : RAM >= phase1_ram_pct → log forensic mulai.
-    Phase 2 (WARN)        : RAM >= phase2_ram_pct → visual warning ke UI.
-    Phase 3 (SWAP_ACTIVE) : RAM total (fisik+zRAM) >= phase3_ram_total_pct
-                            → kernel autopilot swap, sentinel log intensif.
-    Phase 4 (DANGER)      : Swap file >= phase4_swap_file_pct → KILL process.
+5-PHASE ANTI-FREEZE MODEL:
+    Phase 0 (SLEEP)       : Semua normal, sentinel standby (tidak menulis log).
+    Phase 1 (WATCH)       : RAM fisik >= phase1_ram_pct → tampil di UI saja (tidak log).
+    Phase 2 (WARN)        : RAM fisik >= phase2_ram_pct → mulai log & warning kuning.
+    Phase 3 (SWAP_ACTIVE) : available RAM rendah atau zRAM + swapfile aktif → log intensif.
+    Phase 4 (DANGER)      : available RAM kritis / swapfile tinggi → kill bertingkat:
+                            Tier 1A (tab browser) -> Tier 1B (app biasa) -> Tier 2 (last-resort priority).
 
 Semua threshold configurable via mon_config.json (tidak ada hardcode threshold).
 
-CHANGELOG v2.0:
-    - 5-phase model menggantikan 3-phase lama
-    - tick() sekarang terima ram_pct, swap_total_pct, swap_breakdown
-    - Phase 3 trigger dari ram_total_pct (RAM+zRAM gabungan)
-    - Phase 4 trigger dari swap_file_pct (swap file saja)
-    - Logging frequency per phase (configurable)
-    - _execute_kill() tetap non-blocking (thread terpisah)
-    - Semua threshold baca dari config, zero hardcode
+CHANGELOG v3.0:
+    - 3-Tier priority kill (never_kill / disposable / priority_apps last-resort)
+    - Trigger Phase 3 & 4 memakai available RAM % + zRAM % + swapfile %
+    - Confirm ticks + post-kill cooldown anti-spike
+    - Auto-rotate log 5 MB ke mon_log-archive dengan cap tanggal
+    - Log dimulai dari Phase 2+ tanpa double-log fase lebih rendah
 """
 
 from __future__ import annotations
@@ -48,6 +46,13 @@ import psutil
 
 from system_logic.core.paths import SENTINEL_LOG_ARCHIVE
 from . import config
+
+
+_BROWSER_PROCESS_NAMES = frozenset({
+    "brave", "brave-browser", "chrome", "chromium", "google-chrome",
+    "firefox", "firefox-bin", "librewolf", "vivaldi", "opera", "msedge",
+})
+_FIREFOX_TAB_NAMES = frozenset({"isolated web co", "web content", "webextensions"})
 
 
 # ==========================================================
@@ -89,17 +94,44 @@ class SentinelEngine:
         archive_str = str(self.settings.get("archive_path", "") or "").strip()
         self.archive_dir = Path(archive_str) if archive_str else SENTINEL_LOG_ARCHIVE
 
-        # Whitelist — tidak akan di-kill di Phase 4
-        self.whitelist: set[Any] = set(self.settings.get("whitelist", []))
+        # Proteksi Tier 0 (never_kill) & Tier 2 (priority_apps)
+        default_sentinel = config.DEFAULT_CONFIG.get("sentinel", {})
+        never_kill_raw = self.settings.get("never_kill")
+        if never_kill_raw is None:
+            never_kill_raw = default_sentinel.get("never_kill", [])
+        self.never_kill: set[str] = {str(x).strip() for x in never_kill_raw if str(x).strip()}
+        self._never_kill_lower: set[str] = {x.lower() for x in self.never_kill}
+
+        priority_raw = self.settings.get("priority_apps")
+        if priority_raw is None:
+            priority_raw = default_sentinel.get("priority_apps", [])
+        self.priority_apps: set[str] = {str(x).strip() for x in priority_raw if str(x).strip()}
+
+        # Kompatibilitas mundur: bila config lama masih memakai key 'whitelist',
+        # item non-OS yang belum ada di never_kill dianggap sebagai priority_apps.
+        for legacy_item in self.settings.get("whitelist", []) or []:
+            item_s = str(legacy_item).strip()
+            if item_s and item_s.lower() not in self._never_kill_lower and item_s.lower() not in {"python", "python3"}:
+                self.priority_apps.add(item_s)
+        self._priority_lower: set[str] = {x.lower() for x in self.priority_apps}
+
+        self.protected_pids: set[int] = {os.getpid()}
+        try:
+            self.protected_pids.add(os.getppid())
+        except Exception:
+            pass
         if psutil:
             try:
-                self.whitelist.add(psutil.Process(os.getpid()).name())
-                self.whitelist.add("ai-term")
+                cur_proc = psutil.Process(os.getpid())
+                for parent in cur_proc.parents():
+                    pname = (parent.name() or "").lower()
+                    if any(term in pname for term in ("fish", "bash", "zsh", "konsole", "terminal", "alacritty", "kitty", "wezterm", "tmux")):
+                        self.protected_pids.add(parent.pid)
             except (psutil.NoSuchProcess, psutil.AccessDenied, AttributeError):
                 pass
 
         # --------------------------------------------------
-        # THRESHOLDS — semua dari config, zero hardcode
+        # THRESHOLDS — semua dari config, anti-freeze multi-tier
         # --------------------------------------------------
         t  = self.settings.get("thresholds", {})
         p1 = t.get("phase1_watch",       {})
@@ -107,17 +139,21 @@ class SentinelEngine:
         p3 = t.get("phase3_swap_active", {})
         p4 = t.get("phase4_danger",      {})
 
-        # Phase 1: RAM fisik >= ini → mulai watch & log
-        self.limit_p1_ram       = float(p1.get("ram_pct",         75.0))
+        self.limit_p1_ram            = float(p1.get("ram_pct", 75.0))
+        self.limit_p2_ram            = float(p2.get("ram_pct", 82.0))
+        self.limit_p3_avail          = float(p3.get("ram_avail_pct", 12.0))
+        self.limit_p3_zram           = float(p3.get("zram_pct", 85.0))
+        self.limit_p3_swap_file      = float(p3.get("swap_file_pct", 25.0))
 
-        # Phase 2: RAM fisik >= ini → visual warning
-        self.limit_p2_ram       = float(p2.get("ram_pct",         80.0))
+        self.limit_p4_avail          = float(p4.get("ram_avail_pct", 7.0))
+        self.limit_p4_swap_file      = float(p4.get("swap_file_pct", 60.0))
+        self.limit_p4_crit_avail     = float(p4.get("critical_ram_avail_pct", 4.5))
+        self.limit_p4_crit_swap_file = float(p4.get("critical_swap_file_pct", 80.0))
+        self.confirm_ticks           = max(1, int(p4.get("confirm_ticks", 2)))
+        self.min_victim_mb           = max(1.0, float(p4.get("min_victim_mb", 120.0)))
+        self.post_kill_cooldown_sec  = max(0.0, float(p4.get("post_kill_cooldown_sec", 2.0)))
 
-        # Phase 3: (ram_used + zram_used) / (ram_total + zram_total) >= ini
-        self.limit_p3_total     = float(p3.get("ram_total_pct",   85.0))
-
-        # Phase 4: swap FILE (disk) >= ini → kill
-        self.limit_p4_swap_file = float(p4.get("swap_file_pct",   95.0))
+        self.kill_strategy           = str(self.settings.get("kill_strategy", "tiered_anti_freeze"))
 
         # --------------------------------------------------
         # LOGGING FREQUENCY & ROTATION (mulai catat di Phase 2+)
@@ -131,7 +167,10 @@ class SentinelEngine:
         # Runtime state
         self.last_log_time_p2: float = 0.0
         self.last_log_time_p3: float = 0.0
+        self.last_log_time_p4: float = 0.0
         self.last_logged_phase: int  = 0
+        self.p4_streak: int          = 0
+        self.last_kill_time: float   = 0.0
         self.is_killing              = False
         self.status_message          = "SLEEP"
 
@@ -248,26 +287,80 @@ class SentinelEngine:
         procs.sort(key=lambda x: x[1], reverse=True)
         return procs[:limit]
 
-    def _find_victim(self) -> Optional["psutil_type.Process"]:
-        """Cari proses RAM terbesar yang tidak ada di whitelist."""
-        if not psutil:
-            return None
+    @staticmethod
+    def _is_browser_renderer(name_low: str, cmdline: Any) -> bool:
+        """Deteksi proses tab/renderer browser (bukan main process / bukan editor)."""
+        if name_low in _FIREFOX_TAB_NAMES:
+            return True
+        if name_low in _BROWSER_PROCESS_NAMES and isinstance(cmdline, (list, tuple)):
+            return any(str(arg) == "--type=renderer" or str(arg).startswith("--type=renderer") for arg in cmdline)
+        return False
 
-        candidates: List[Tuple["psutil_type.Process", int]] = []
-        for p in psutil.process_iter(["name", "memory_info", "pid", "username"]):
+    def _select_victim(self, *, allow_priority: bool = False) -> Tuple[Optional["psutil_type.Process"], str, float]:
+        """
+        Pilih korban secara bertingkat agar aplikasi kerja tetap terlindungi selama mungkin:
+        - Tier 1A (TAB) : tab/renderer browser terberat (>= min_victim_mb)
+        - Tier 1B (APP) : proses non-prioritas terberat (>= min_victim_mb)
+        - Tier 2 (PRIO) : aplikasi prioritas (hanya bila allow_priority=True & Tier 1 kosong)
+        """
+        if not psutil:
+            return None, "", 0.0
+
+        tab_candidates:  List[Tuple["psutil_type.Process", float]] = []
+        app_candidates:  List[Tuple["psutil_type.Process", float]] = []
+        prio_candidates: List[Tuple["psutil_type.Process", float]] = []
+
+        for p in psutil.process_iter(["name", "memory_info", "pid", "cmdline"]):
             try:
-                name     = p.info.get("name", "")
+                pid = int(p.info.get("pid") or 0)
+                if pid <= 2 or pid in self.protected_pids:
+                    continue
+
+                name = str(p.info.get("name") or "").strip()
+                if not name or name.startswith("["):
+                    continue
+
                 mem_info = p.info.get("memory_info")
-                if not name or mem_info is None:
+                if mem_info is None:
                     continue
-                if name in self.whitelist:
+                rss_mb = float(mem_info.rss) / (1024 * 1024)
+                if rss_mb < self.min_victim_mb:
                     continue
-                candidates.append((p, mem_info.rss))
-            except (psutil.NoSuchProcess, psutil.AccessDenied, AttributeError, KeyError):
+
+                name_low = name.lower()
+                if name_low in self._never_kill_lower:
+                    continue
+
+                if name_low in self._priority_lower:
+                    if allow_priority:
+                        prio_candidates.append((p, rss_mb))
+                    continue
+
+                if self.kill_strategy == "tiered_anti_freeze" and self._is_browser_renderer(
+                    name_low, p.info.get("cmdline")
+                ):
+                    tab_candidates.append((p, rss_mb))
+                else:
+                    app_candidates.append((p, rss_mb))
+            except (psutil.NoSuchProcess, psutil.AccessDenied, AttributeError, KeyError, ValueError):
                 continue
 
-        candidates.sort(key=lambda x: x[1], reverse=True)
-        return candidates[0][0] if candidates else None
+        if tab_candidates:
+            tab_candidates.sort(key=lambda x: x[1], reverse=True)
+            proc, mb = tab_candidates[0]
+            return proc, "TAB", mb
+
+        if app_candidates:
+            app_candidates.sort(key=lambda x: x[1], reverse=True)
+            proc, mb = app_candidates[0]
+            return proc, "APP", mb
+
+        if allow_priority and prio_candidates:
+            prio_candidates.sort(key=lambda x: x[1], reverse=True)
+            proc, mb = prio_candidates[0]
+            return proc, "PRIO", mb
+
+        return None, "", 0.0
 
     def _execute_kill(
         self,
@@ -302,9 +395,8 @@ class SentinelEngine:
                     f"Target: {name} (PID {pid}). Reason: {reason}"
                 )
 
-                # Soft kill dulu
                 target.terminate()
-                gone, alive = psutil.wait_procs([target], timeout=3)
+                _gone, alive = psutil.wait_procs([target], timeout=3)
 
                 if alive:
                     for proc in alive:
@@ -326,6 +418,7 @@ class SentinelEngine:
                 self._log_forensic("KILL_FAIL", ram_pct, swap_pct, f"Failed: {e}")
             finally:
                 with self._lock:
+                    self.last_kill_time = time.monotonic()
                     self.is_killing = False
 
         t = threading.Thread(target=_do_kill, daemon=True)
@@ -375,107 +468,159 @@ class SentinelEngine:
         phase       = "SLEEP"
 
         # --------------------------------------------------
-        # Hitung RAM total gabungan (fisik + zRAM)
-        # untuk trigger Phase 3
+        # Baca available RAM, zRAM %, dan swapfile %
         # --------------------------------------------------
         zram_total = 0
         zram_used  = 0
-        swap_file_pct = 0.0
+        swap_file_total = 0
+        swap_file_used  = 0
+        swap_file_pct   = 0.0
 
         for entry in swap_breakdown:
             if entry.get("name") == "zRAM":
                 zram_total += int(entry.get("total", 0))
                 zram_used  += int(entry.get("used",  0))
             elif entry.get("name") == "SWAP":
-                swap_file_pct = float(entry.get("pct", 0.0))
+                swap_file_total += int(entry.get("total", 0))
+                swap_file_used  += int(entry.get("used",  0))
+                if swap_file_total <= 0:
+                    swap_file_pct = max(swap_file_pct, float(entry.get("pct", 0.0)))
 
-        # Hitung % RAM total (fisik + zRAM) dari psutil
+        if swap_file_total > 0:
+            swap_file_pct = (swap_file_used / swap_file_total) * 100.0
+        zram_pct = (zram_used / zram_total * 100.0) if zram_total > 0 else 0.0
+
         try:
-            vm          = psutil.virtual_memory()
-            ram_used_b  = vm.used
-            ram_total_b = vm.total
-            combined_used  = ram_used_b  + zram_used
-            combined_total = ram_total_b + zram_total
-            ram_total_pct  = (combined_used / combined_total * 100.0) if combined_total > 0 else 0.0
+            vm = psutil.virtual_memory()
+            ram_total_b = float(getattr(vm, "total", 0) or 0)
+            ram_avail_b = getattr(vm, "available", None)
+            if ram_total_b > 0 and ram_avail_b is not None:
+                ram_avail_pct = (float(ram_avail_b) / ram_total_b) * 100.0
+            else:
+                ram_avail_pct = max(0.0, 100.0 - float(ram_pct))
         except Exception:
-            ram_total_pct = ram_pct  # fallback
+            ram_avail_pct = max(0.0, 100.0 - float(ram_pct))
+
+        is_critical_last_resort = (
+            ram_avail_pct <= self.limit_p4_crit_avail
+            or swap_file_pct >= self.limit_p4_crit_swap_file
+        )
+        is_phase4 = (
+            ram_avail_pct <= self.limit_p4_avail
+            or swap_file_pct >= self.limit_p4_swap_file
+        )
+        is_phase3 = (
+            ram_avail_pct <= self.limit_p3_avail
+            or (zram_pct >= self.limit_p3_zram and swap_file_pct >= self.limit_p3_swap_file)
+        )
+        is_phase2 = ram_pct >= self.limit_p2_ram
+        is_phase1 = ram_pct >= self.limit_p1_ram
 
         # --------------------------------------------------
         # Evaluasi fase tertinggi:
         # Phase 0 (SLEEP) & Phase 1 (WATCH) hanya tampil di UI, tidak ditulis ke log.
         # Logging dimulai dari Phase 2 (WARN) ke atas tanpa double-log fase lebih rendah.
         # --------------------------------------------------
-        if swap_file_pct >= self.limit_p4_swap_file:
+        if is_phase4:
+            self.p4_streak += 1
             alert_level = 4
             phase       = "PHASE 4"
-            kill_reason = f"DANGER swap file {swap_file_pct:.1f}% >= {self.limit_p4_swap_file:.0f}%"
+            kill_reason = (
+                f"DANGER avail {ram_avail_pct:.1f}% / swapfile {swap_file_pct:.1f}%"
+            )
 
-            if not self.is_killing:
-                victim = self._find_victim()
+            in_cooldown = (
+                self.last_kill_time > 0.0
+                and (time.monotonic() - self.last_kill_time) < self.post_kill_cooldown_sec
+            )
+
+            if self.is_killing:
+                status = f"KILLING...  AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
+            elif self.p4_streak < self.confirm_ticks and not is_critical_last_resort:
+                status = (
+                    f"CRITICAL ({self.p4_streak}/{self.confirm_ticks})  "
+                    f"AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
+                )
+                if self.last_logged_phase != 4:
+                    self._log_forensic(
+                        "PHASE_4", ram_pct, swap_total_pct,
+                        f"Critical pressure ({self.p4_streak}/{self.confirm_ticks}): {kill_reason}",
+                    )
+            elif in_cooldown:
+                status = f"COOLDOWN...  AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
+            else:
+                victim, tier, v_mb = self._select_victim(allow_priority=is_critical_last_resort)
                 if victim:
                     try:
                         vname = victim.name()
                     except Exception:
                         vname = "unknown"
-                    status = f"KILLING {vname}  ({kill_reason})"
+                    tier_tag = "TAB" if tier == "TAB" else ("PRIO" if tier == "PRIO" else "APP")
+                    status = f"KILLING {tier_tag} {vname} ({v_mb:.0f}MB)  AVAIL:{ram_avail_pct:.1f}%"
                     self._log_forensic(
                         "PHASE_4", ram_pct, swap_total_pct,
-                        f"DANGER — killing {vname}. {kill_reason}",
+                        f"DANGER [{tier_tag}] — killing {vname} ({v_mb:.0f}MB). {kill_reason}",
                     )
-                    self._execute_kill(victim, kill_reason, ram_pct, swap_total_pct)
+                    self._execute_kill(victim, f"[{tier_tag}] {kill_reason}", ram_pct, swap_total_pct)
                 else:
-                    self._log_forensic(
-                        "KILL_ABORT", ram_pct, swap_total_pct,
-                        "No victim — semua proses di whitelist",
-                    )
-                    status = "DANGER — NO VICTIM (semua di whitelist)"
-            else:
-                status = f"KILLING...  SWAP:{swap_file_pct:.1f}%"
+                    abort_interval = max(2.0, self.log_interval_p4)
+                    if self.last_logged_phase != 4 or self._should_log(self.last_log_time_p4, abort_interval):
+                        self._log_forensic(
+                            "KILL_ABORT", ram_pct, swap_total_pct,
+                            f"No victim >= {self.min_victim_mb:.0f}MB (last_resort={is_critical_last_resort})",
+                        )
+                        self.last_log_time_p4 = now
+                    status = f"DANGER — NO VICTIM (AVAIL:{ram_avail_pct:.1f}%)"
             self.last_logged_phase = 4
 
         elif self.is_killing:
+            self.p4_streak = 0
             alert_level = 4
             phase  = "PHASE 4"
-            status = f"KILLING...  RAM:{ram_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
+            status = f"KILLING...  AVAIL:{ram_avail_pct:.1f}%  SWAP:{swap_file_pct:.1f}%"
             self.last_logged_phase = 4
 
-        elif ram_total_pct >= self.limit_p3_total:
+        elif is_phase3:
+            self.p4_streak = 0
             alert_level = 3
             phase       = "PHASE 3"
             status      = (
                 f"SWAP ACTIVE  "
-                f"RAM+zRAM:{ram_total_pct:.1f}%  "
-                f"SWAP:{swap_file_pct:.1f}%"
+                f"AVAIL:{ram_avail_pct:.1f}%  "
+                f"zRAM:{zram_pct:.0f}%  SWAP:{swap_file_pct:.1f}%"
             )
 
             if self.last_logged_phase != 3 or self._should_log(self.last_log_time_p3, self.log_interval_p3):
                 self._log_forensic(
                     "PHASE_3", ram_pct, swap_total_pct,
-                    f"Swap active — RAM+zRAM {ram_total_pct:.1f}% >= {self.limit_p3_total:.0f}%",
+                    f"Swap active — avail {ram_avail_pct:.1f}%, zRAM {zram_pct:.0f}%, swapfile {swap_file_pct:.1f}%",
                 )
                 self.last_log_time_p3 = now
             self.last_logged_phase = 3
 
-        elif ram_pct >= self.limit_p2_ram:
+        elif is_phase2:
+            self.p4_streak = 0
             alert_level = 2
             phase       = "PHASE 2"
-            status      = f"WARN  RAM:{ram_pct:.1f}%"
+            status      = f"WARN  RAM:{ram_pct:.1f}%  AVAIL:{ram_avail_pct:.1f}%"
 
             if self.last_logged_phase != 2 or self._should_log(self.last_log_time_p2, self.log_interval_p2):
                 self._log_forensic(
                     "PHASE_2", ram_pct, swap_total_pct,
-                    f"Warning — RAM fisik {ram_pct:.1f}% >= {self.limit_p2_ram:.0f}%",
+                    f"Warning — RAM {ram_pct:.1f}% (avail {ram_avail_pct:.1f}%)",
                 )
                 self.last_log_time_p2 = now
             self.last_logged_phase = 2
 
-        elif ram_pct >= self.limit_p1_ram:
+        elif is_phase1:
+            self.p4_streak = 0
             alert_level = 1
             phase       = "PHASE 1"
-            status      = f"WATCH  RAM:{ram_pct:.1f}%"
+            status      = f"WATCH  RAM:{ram_pct:.1f}%  AVAIL:{ram_avail_pct:.1f}%"
             self.last_logged_phase = 0
 
         else:
+            self.p4_streak = 0
             self.last_logged_phase = 0
 
         self.status_message = status
@@ -487,6 +632,7 @@ class SentinelEngine:
             "phase":          phase,
             "ram_pct":        ram_pct,
             "swap_pct":       swap_total_pct,
-            "ram_total_pct":  ram_total_pct,
+            "ram_avail_pct":  ram_avail_pct,
+            "zram_pct":       zram_pct,
             "swap_file_pct":  swap_file_pct,
         }

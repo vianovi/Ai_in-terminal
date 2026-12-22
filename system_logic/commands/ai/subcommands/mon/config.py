@@ -8,12 +8,10 @@ Fitur:
 - Deep merge — nested keys dari user config tidak menimpa seluruh section default.
 - Menyimpan parameter vital untuk OOM Killer (Sentinel).
 
-CHANGELOG v6.0:
-- UPDATE: Sentinel thresholds → 5-phase model (SLEEP/WATCH/WARN/SWAP_ACTIVE/DANGER)
-- UPDATE: Logging frequency per phase (phase1_interval_sec, dst)
-- UPDATE: phase3 trigger = ram_total_pct (RAM+zRAM gabungan)
-- UPDATE: phase4 trigger = swap_file_pct (swap file saja, bukan aggregate)
-- KEEP: deep merge, fail-safe, atomic write
+CHANGELOG v7.0:
+- UPDATE: Sentinel 3-Tier anti-freeze priority (never_kill / disposable / priority_apps)
+- UPDATE: Phase 3 & 4 pakai available RAM % + zRAM % + swapfile % (tahan freeze)
+- UPDATE: Threshold selaras dengan swapfile kecil (2–3 GB) + confirm ticks & cooldown
 """
 
 from __future__ import annotations
@@ -29,7 +27,7 @@ from system_logic.core.storage import atomic_write_json, ensure_dir, read_json_s
 # ==========================================================
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "version": 6.0,
+    "version": 7.0,
 
     "sentinel": {
         "enabled":          True,
@@ -38,27 +36,34 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "archive_path":     str(SENTINEL_LOG_ARCHIVE),
 
         # --------------------------------------------------
-        # 5-PHASE THRESHOLD MODEL
+        # 5-PHASE ANTI-FREEZE MODEL
         # --------------------------------------------------
-        # Phase 0 (SLEEP)       : semua di bawah threshold phase1
-        # Phase 1 (WATCH)       : RAM >= phase1_ram_pct → mulai log
-        # Phase 2 (WARN)        : RAM >= phase2_ram_pct → visual warning
-        # Phase 3 (SWAP_ACTIVE) : RAM total (termasuk zRAM) >= phase3_ram_total_pct
-        #                         → kernel autopilot swap, sentinel log intensif
-        # Phase 4 (DANGER)      : swap file >= phase4_swap_file_pct → kill process
+        # Phase 0 (SLEEP)       : normal (tidak menulis log)
+        # Phase 1 (WATCH)       : RAM >= phase1_ram_pct -> tampil di UI saja (tidak log)
+        # Phase 2 (WARN)        : RAM >= phase2_ram_pct -> mulai log + warning kuning
+        # Phase 3 (SWAP_ACTIVE) : available RAM <= 12% atau zRAM>=85% + swapfile>=25%
+        # Phase 4 (DANGER)      : available RAM <= 7% atau swapfile>=60% -> kill bertingkat
         # --------------------------------------------------
         "thresholds": {
             "phase1_watch": {
-                "ram_pct":          75.0,   # % dari RAM fisik (psutil virtual_memory)
+                "ram_pct": 75.0,               # RAM fisik >= 75% (UI WATCH saja, tidak log)
             },
             "phase2_warn": {
-                "ram_pct":          80.0,   # % dari RAM fisik
+                "ram_pct": 82.0,               # RAM fisik >= 82% -> mulai tulis log
             },
             "phase3_swap_active": {
-                "ram_total_pct":    85.0,   # % dari RAM fisik + zRAM gabungan
+                "ram_avail_pct": 12.0,         # available RAM <= 12% (~1.8 GB)
+                "zram_pct":      85.0,         # atau zRAM >= 85% + swapfile >= 25%
+                "swap_file_pct": 25.0,
             },
             "phase4_danger": {
-                "swap_file_pct":    95.0,   # % dari swap FILE saja (bukan aggregate)
+                "ram_avail_pct":          7.0,   # available RAM <= 7% (~1.05 GB)
+                "swap_file_pct":          60.0,  # atau swapfile >= 60% (~1.2 GB pada 2 GB)
+                "critical_ram_avail_pct": 4.5,   # darurat ekstrem: priority_apps boleh di-kill
+                "critical_swap_file_pct": 80.0,  # darurat ekstrem swapfile >= 80%
+                "confirm_ticks":          2,     # konfirmasi berturut-turut anti-spike
+                "min_victim_mb":          120.0, # abaikan proses kecil < 120 MB
+                "post_kill_cooldown_sec": 2.0,   # jeda antar eksekusi kill
             },
         },
 
@@ -74,20 +79,27 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
 
         # --------------------------------------------------
-        # WHITELIST — tidak akan di-kill di Phase 4
+        # TIER 0 (never_kill) & TIER 2 (priority_apps)
         # --------------------------------------------------
-        "whitelist": [
+        # Tier 0: nyawa OS/compositor/shell — jangan pernah di-kill
+        "never_kill": [
             "systemd", "init",
             "Xorg", "wayland", "kwin_wayland", "gnome-shell", "surfaceflinger",
             "dbus-daemon", "dbus-broker",
             "pipewire", "pulseaudio", "wireplumber",
             "NetworkManager", "wpa_supplicant",
             "sshd", "login", "bash", "fish", "zsh",
-            "python", "python3", "ai-term",
+            "konsole", "gnome-terminal", "alacritty", "kitty", "wezterm", "tmux",
+            "ai-term",
+        ],
+
+        # Tier 2: aplikasi kerja prioritas — ditunda selama Tier 1 (tab/app biasa) masih bisa dikorbankan;
+        # hanya di-kill sebagai last resort bila laptop nyaris freeze total.
+        "priority_apps": [
             "code", "dockerd", "containerd",
         ],
 
-        "kill_strategy": "largest_rss",
+        "kill_strategy": "tiered_anti_freeze",
     },
 
     "ui": {

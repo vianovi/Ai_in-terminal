@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -14,9 +15,21 @@ def _test_config(tmp_path: Path, max_file_mb: float = 5.0) -> dict:
             "archive_path": str(tmp_path / "mon_log-archive"),
             "thresholds": {
                 "phase1_watch": {"ram_pct": 75.0},
-                "phase2_warn": {"ram_pct": 80.0},
-                "phase3_swap_active": {"ram_total_pct": 85.0},
-                "phase4_danger": {"swap_file_pct": 95.0},
+                "phase2_warn": {"ram_pct": 82.0},
+                "phase3_swap_active": {
+                    "ram_avail_pct": 12.0,
+                    "zram_pct": 85.0,
+                    "swap_file_pct": 25.0,
+                },
+                "phase4_danger": {
+                    "ram_avail_pct": 7.0,
+                    "swap_file_pct": 60.0,
+                    "critical_ram_avail_pct": 4.5,
+                    "critical_swap_file_pct": 80.0,
+                    "confirm_ticks": 2,
+                    "min_victim_mb": 120.0,
+                    "post_kill_cooldown_sec": 2.0,
+                },
             },
             "logging": {
                 "max_file_mb": max_file_mb,
@@ -24,14 +37,34 @@ def _test_config(tmp_path: Path, max_file_mb: float = 5.0) -> dict:
                 "phase3_interval_sec": 1.0,
                 "phase4_interval_sec": 0.0,
             },
-            "whitelist": ["systemd", "ai-term"],
+            "never_kill": ["systemd", "kwin_wayland", "fish", "ai-term"],
+            "priority_apps": ["code", "dockerd"],
+            "kill_strategy": "tiered_anti_freeze",
         }
     }
 
 
-def _fake_vm(used_gb: float = 8.0, total_gb: float = 16.0):
+def _fake_vm(used_gb: float = 8.0, total_gb: float = 16.0, avail_gb: float | None = None):
     gb = 1024 ** 3
-    return SimpleNamespace(used=int(used_gb * gb), total=int(total_gb * gb))
+    avail = (total_gb - used_gb) if avail_gb is None else avail_gb
+    return SimpleNamespace(
+        used=int(used_gb * gb),
+        total=int(total_gb * gb),
+        available=int(max(0.0, avail) * gb),
+    )
+
+
+def _fake_proc(pid: int, name: str, rss_mb: float, cmdline=None):
+    return SimpleNamespace(
+        pid=pid,
+        info={
+            "pid": pid,
+            "name": name,
+            "memory_info": SimpleNamespace(rss=int(rss_mb * 1024 * 1024)),
+            "cmdline": cmdline or [name],
+        },
+        name=lambda: name,
+    )
 
 
 class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
@@ -46,7 +79,7 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             cfg = _test_config(tmp)
             with (
                 patch.object(target_module.config, "load_config", return_value=cfg),
-                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(12.2, 16.0)),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(12.2, 16.0, avail_gb=3.8)),
             ):
                 eng = target_module.SentinelEngine()
                 res0 = eng.tick(50.0, 0.0, [])
@@ -63,19 +96,26 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             cfg = _test_config(tmp)
             with (
                 patch.object(target_module.config, "load_config", return_value=cfg),
-                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(12.8, 16.0)),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(13.3, 16.0, avail_gb=2.5)),
                 patch.object(target_module.SentinelEngine, "_get_top_hogs", return_value=[("brave", 900.0, 111)]),
             ):
                 eng = target_module.SentinelEngine()
-                res2 = eng.tick(81.0, 0.0, [])
+                res2 = eng.tick(83.0, 5.0, [])
                 self.assertEqual(res2["alert_level"], 2)
 
             with (
                 patch.object(target_module.config, "load_config", return_value=cfg),
-                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(14.5, 16.0)),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(14.5, 16.0, avail_gb=1.6)),
                 patch.object(target_module.SentinelEngine, "_get_top_hogs", return_value=[("brave", 1200.0, 111)]),
             ):
-                res3 = eng.tick(90.0, 10.0, [{"name": "SWAP", "pct": 10.0, "total": 1000, "used": 100}])
+                res3 = eng.tick(
+                    90.0,
+                    60.0,
+                    [
+                        {"name": "zRAM", "pct": 90.0, "total": 1000, "used": 900},
+                        {"name": "SWAP", "pct": 30.0, "total": 1000, "used": 300},
+                    ],
+                )
                 self.assertEqual(res3["alert_level"], 3)
 
             lines = eng.log_path.read_text(encoding="utf-8").splitlines()
@@ -83,6 +123,85 @@ class Test_commands_ai_subcommands_mon_sentinel(unittest.TestCase):
             self.assertIn("[PHASE_2]", lines[0])
             self.assertIn("[PHASE_3]", lines[1])
             self.assertFalse(any("[PHASE_1]" in ln for ln in lines))
+
+    def test_tiered_victim_selection_spares_never_kill_and_prefers_tab_then_app_then_priority(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cfg = _test_config(tmp)
+            with patch.object(target_module.config, "load_config", return_value=cfg):
+                eng = target_module.SentinelEngine()
+
+            procs_all = [
+                _fake_proc(os.getpid(), "python3", 9000.0),
+                _fake_proc(999999, "python3", 2500.0),
+                _fake_proc(100, "kwin_wayland", 8000.0),
+                _fake_proc(200, "code", 10240.0, ["code", "--type=renderer"]),
+                _fake_proc(300, "Discord", 3072.0),
+                _fake_proc(400, "brave", 7168.0, ["brave"]),
+                _fake_proc(500, "brave", 450.0, ["brave", "--type=renderer"]),
+                _fake_proc(600, "Isolated Web Co", 790.0),
+            ]
+            with patch.object(target_module.psutil, "process_iter", return_value=procs_all):
+                proc, tier, mb = eng._select_victim(allow_priority=True)
+                self.assertIsNotNone(proc)
+                assert proc is not None
+                self.assertEqual(proc.pid, 600)
+                self.assertEqual(tier, "TAB")
+                self.assertEqual(mb, 790.0)
+
+            procs_no_tabs = [p for p in procs_all if p.pid not in (500, 600)]
+            with patch.object(target_module.psutil, "process_iter", return_value=procs_no_tabs):
+                proc, tier, _ = eng._select_victim(allow_priority=True)
+                self.assertIsNotNone(proc)
+                assert proc is not None
+                self.assertEqual(proc.pid, 400)  # non-priority brave 7GB before priority code 10GB
+                self.assertEqual(tier, "APP")
+
+            procs_no_browser_apps = [p for p in procs_no_tabs if p.pid not in (300, 400)]
+            with patch.object(target_module.psutil, "process_iter", return_value=procs_no_browser_apps):
+                proc_py, tier_py, _ = eng._select_victim(allow_priority=False)
+                self.assertIsNotNone(proc_py)
+                assert proc_py is not None
+                self.assertEqual(proc_py.pid, 999999)  # rogue python3 killable, self PID spared
+                self.assertEqual(tier_py, "APP")
+
+            procs_only_priority = [p for p in procs_no_browser_apps if p.pid != 999999]
+            with patch.object(target_module.psutil, "process_iter", return_value=procs_only_priority):
+                proc_no, _, _ = eng._select_victim(allow_priority=False)
+                self.assertIsNone(proc_no)
+
+                proc_yes, tier_yes, _ = eng._select_victim(allow_priority=True)
+                self.assertIsNotNone(proc_yes)
+                assert proc_yes is not None
+                self.assertEqual(proc_yes.pid, 200)  # last-resort sacrifices code, never kwin/self
+                self.assertEqual(tier_yes, "PRIO")
+
+    def test_phase4_confirm_ticks_prevents_single_spike_kill(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cfg = _test_config(tmp)
+            victim = _fake_proc(600, "Isolated Web Co", 800.0)
+            with (
+                patch.object(target_module.config, "load_config", return_value=cfg),
+                patch.object(target_module.psutil, "virtual_memory", return_value=_fake_vm(14.9, 16.0, avail_gb=1.0)),
+                patch.object(target_module.SentinelEngine, "_get_top_hogs", return_value=[("Isolated Web Co", 800.0, 600)]),
+                patch.object(target_module.SentinelEngine, "_select_victim", return_value=(victim, "TAB", 800.0)),
+                patch.object(target_module.SentinelEngine, "_execute_kill") as mock_kill,
+            ):
+                eng = target_module.SentinelEngine()
+                res1 = eng.tick(93.0, 40.0, [{"name": "SWAP", "pct": 40.0, "total": 1000, "used": 400}])
+                self.assertEqual(res1["alert_level"], 4)
+                self.assertIn("CRITICAL (1/2)", res1["status"])
+                mock_kill.assert_not_called()
+
+                res2 = eng.tick(93.5, 45.0, [{"name": "SWAP", "pct": 45.0, "total": 1000, "used": 450}])
+                self.assertEqual(res2["alert_level"], 4)
+                self.assertIn("KILLING TAB", res2["status"])
+                mock_kill.assert_called_once()
 
     def test_log_rotates_to_dated_archive_files_at_size_limit(self):
         import tempfile
