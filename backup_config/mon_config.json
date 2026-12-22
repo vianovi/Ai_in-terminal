@@ -1,30 +1,40 @@
 {
-  "version": 6.0,
+  "version": 7.0,
   "sentinel": {
     "enabled": true,
     "interval_seconds": 1.0,
     "log_path": "/home/silinux/.config/ai-term/mon_logs/sentinel.log",
+    "archive_path": "/home/silinux/Documents/MyPlaygraund/AI_in-terminal/mon_log-archive",
     "thresholds": {
       "phase1_watch": {
-        "ram_pct": 75.0
+        "ram_pct": 78.0
       },
       "phase2_warn": {
-        "ram_pct": 80.0
+        "ram_pct": 84.0
       },
       "phase3_swap_active": {
-        "ram_total_pct": 85.0
+        "ram_avail_pct": 12.0,
+        "zram_pct": 85.0,
+        "swap_file_pct": 25.0
       },
       "phase4_danger": {
-        "swap_file_pct": 95.0
+        "ram_avail_pct": 7.0,
+        "zram_pct": 85.0,
+        "swap_file_pct": 50.0,
+        "critical_ram_avail_pct": 4.5,
+        "critical_swap_file_pct": 75.0,
+        "confirm_ticks": 2,
+        "min_victim_mb": 120.0,
+        "post_kill_cooldown_sec": 2.0
       }
     },
     "logging": {
-      "phase1_interval_sec": 5.0,
+      "max_file_mb": 5.0,
       "phase2_interval_sec": 2.0,
       "phase3_interval_sec": 1.0,
       "phase4_interval_sec": 0.0
     },
-    "whitelist": [
+    "never_kill": [
       "systemd",
       "init",
       "Xorg",
@@ -44,18 +54,25 @@
       "bash",
       "fish",
       "zsh",
-      "python",
-      "python3",
-      "ai-term",
+      "konsole",
+      "gnome-terminal",
+      "alacritty",
+      "kitty",
+      "wezterm",
+      "tmux",
+      "ai-term"
+    ],
+    "priority_apps": [
       "code",
       "dockerd",
       "containerd"
     ],
-    "kill_strategy": "largest_rss"
+    "kill_strategy": "tiered_anti_freeze"
   },
   "ui": {
     "refresh_rate": 1.0,
     "show_disks": true,
+    "show_hdd_temp": false,
     "compact_mode": false,
     "limits": {
       "cpu_warn": 70,
@@ -88,5 +105,8 @@
         "last_dev": "sda"
       }
     }
+  },
+  "battery": {
+    "history_default_days": 30
   }
 }
