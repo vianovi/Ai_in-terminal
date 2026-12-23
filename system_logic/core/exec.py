@@ -3,10 +3,10 @@ from __future__ import annotations
 import os
 import subprocess
 from shutil import which
-from typing import Sequence
+from typing import Any, Sequence
 
 
-def resolve_shell_executable(cfg: dict) -> str:
+def resolve_shell_executable(cfg: dict[str, Any]) -> str:
     """Resolve shell executable path based on config.
 
     Supported cfg["exec"]["shell"] values:
@@ -35,7 +35,7 @@ def resolve_shell_executable(cfg: dict) -> str:
     return "/bin/sh"
 
 
-def run_shell_command(cmd: str, *, cfg: dict | None = None, check: bool = False, env: dict | None = None) -> subprocess.CompletedProcess:
+def run_shell_command(cmd: str, *, cfg: dict[str, Any] | None = None, check: bool = False, env: dict[str, Any] | None = None) -> subprocess.CompletedProcess[Any]:
     """Run a command string via selected shell.
 
     Notes
@@ -53,6 +53,6 @@ def run_shell_command(cmd: str, *, cfg: dict | None = None, check: bool = False,
     )
 
 
-def run_argv(argv: Sequence[str], *, check: bool = False, env: dict | None = None) -> subprocess.CompletedProcess:
+def run_argv(argv: Sequence[str], *, check: bool = False, env: dict[str, Any] | None = None) -> subprocess.CompletedProcess[Any]:
     """Run argv without invoking a shell (preferred when possible)."""
     return subprocess.run(list(argv), check=check, env=env)

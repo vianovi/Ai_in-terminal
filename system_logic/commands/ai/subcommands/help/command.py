@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from typing import Any
+
 from system_logic.terminal import ansi
 
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     from system_logic.commands.ai.subcommands import registry
 
     print("Usage: ai <subcommand> [args...]")

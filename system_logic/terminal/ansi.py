@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import random
 import re
 import sys
 import textwrap
@@ -8,7 +9,7 @@ import threading
 import time
 from dataclasses import dataclass
 from shutil import get_terminal_size
-from typing import Optional, Iterable, Callable, Any
+from typing import Any, Optional, Iterable, Callable, Any
 
 
 # ============================================================
@@ -209,8 +210,8 @@ def tag(text: str, color: str) -> str:
 
 
 
-def format_route_label(info) -> str:
-    """Format a RouteInfo (ai_logic.core.routing) into a colored label string.
+def format_route_label(info: Any) -> str:
+    """Format a RouteInfo (system_logic.core.routing) into a colored label string.
 
     This keeps UI concerns in UI layer while allowing common.route_for()
     to remain backward compatible.
@@ -348,7 +349,7 @@ def flush_stdin() -> None:
     try:
         if not sys.stdin.isatty():
             return
-        import termios  # type: ignore
+        import termios
         termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
     except Exception:
         pass
@@ -366,14 +367,14 @@ class MuteInputDuringWait:
     def __init__(self) -> None:
         self._enabled = False
         self._fd: int | None = None
-        self._old_attrs = None
+        self._old_attrs: Any = None
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         flush_stdin()
         try:
             if not sys.stdin.isatty():
                 return self
-            import termios  # type: ignore
+            import termios
 
             self._fd = sys.stdin.fileno()
             self._old_attrs = termios.tcgetattr(self._fd)
@@ -384,7 +385,7 @@ class MuteInputDuringWait:
             lflags &= ~termios.ECHO
 
             if hasattr(termios, "ECHOCTL"):
-                lflags &= ~termios.ECHOCTL  # type: ignore[attr-defined]
+                lflags &= ~termios.ECHOCTL
 
             new_attrs[3] = lflags
             termios.tcsetattr(self._fd, termios.TCSANOW, new_attrs)
@@ -394,11 +395,11 @@ class MuteInputDuringWait:
 
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         flush_stdin()
         if self._enabled and self._fd is not None and self._old_attrs is not None:
             try:
-                import termios  # type: ignore
+                import termios
                 termios.tcsetattr(self._fd, termios.TCSANOW, self._old_attrs)
             except Exception:
                 pass
@@ -412,8 +413,8 @@ def prompt_text(prompt: str) -> str:
     If missing, fallback to built-in input().
     """
     try:
-        from prompt_toolkit import PromptSession  # type: ignore
-        from prompt_toolkit.formatted_text import ANSI  # type: ignore
+        from prompt_toolkit import PromptSession
+        from prompt_toolkit.formatted_text import ANSI
         return PromptSession().prompt(ANSI(prompt), mouse_support=False)
     except Exception:
         return input(prompt)
@@ -440,7 +441,7 @@ class Spinner:
     """
     Spinner for one-shot operations (ask/cmd): includes elapsed time.
     """
-    def __init__(self, message: str):
+    def __init__(self, message: str) -> None:
         self.message = message
         self._stop = threading.Event()
         self._mute = MuteInputDuringWait()
@@ -460,7 +461,7 @@ class Spinner:
         dt = max(0.0, time.time() - self._t0)
         _safe_write(f"{c_green()}{self._style.ok_mark}{c_reset()} {c_dim()}⏱ {dt:.2f}s{c_reset()}\n")
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self._t0 = time.time()
         self._mute.__enter__()
         if _isatty():
@@ -470,7 +471,7 @@ class Spinner:
             _safe_write(f"{self.message}\n")
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         try:
             self._stop.set()
             if self._thread.is_alive():
@@ -486,7 +487,7 @@ class ChatSpinner:
     - no timer
     - mutes user input while waiting
     """
-    def __init__(self, message: str = "Aku lagi mikir..."):
+    def __init__(self, message: str = "Aku lagi mikir...") -> None:
         self.message = message
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._spin, daemon=True)
@@ -502,9 +503,9 @@ class ChatSpinner:
             time.sleep(0.08)
             _safe_write(self._style.backspace)
             i += 1
-        _safe_write(f"{c_green()}{self._style.ok_mark}{c_reset()}\n")
+        _safe_write("\r\033[K")
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self._mute.__enter__()
         if _isatty():
             self._thread.start()
@@ -512,7 +513,7 @@ class ChatSpinner:
             _safe_write(f"{self.message}\n")
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
         try:
             self._stop.set()
             if self._thread.is_alive():
@@ -528,38 +529,102 @@ class ChatSpinner:
 
 def _goodbye_lines(persona: str, interrupted: bool) -> list[str]:
     """
-    Pesan penutup sesi yang selaras dengan persona:
-    - LOCAL: Sili AI (hangat, teman di terminal)
-    - API  : Sili Pintar (lebih romantis & dewasa)
-
-    Catatan:
-    - Emoji diperbolehkan (diminta user).
-    - Ctrl+C / interupsi diperlakukan sebagai 'interrupted=True'.
+    Pesan penutup sesi — dipilih acak dari 1 pool besar per persona.
+    Tidak dibedakan interrupted vs normal agar selalu terasa fresh & tidak statis.
     """
     p = (persona or "").strip().lower()
 
-    # Persona: API (lebih romantis & dewasa)
+    # ── Persona API ── romantis, dewasa, hangat (10 variasi)
     if p == "api":
-        if interrupted:
-            return [
-                "Sili Pintar: Oke sayang… kita jeda dulu ya 💍✨",
+        pool = [
+            (
+                "Sili Pinter 💍: Oke sayang… kita jeda dulu ya ✨",
                 "Kalau kamu siap lanjut, panggil aku lagi. Aku tetap di sini 🤍",
-            ]
-        return [
-            "Sili Pintar: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥🥀",
-            "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Eh, udah mau pergi? Gapapa… nanti cerita lagi ya 🥺",
+                "Aku nungguin kamu balik. Jangan lama-lama 💕",
+            ),
+            (
+                "Sili Pinter 💍: Iya iya, pamit dulu ya sayang 🌙",
+                "Inget — aku selalu ada kalau kamu butuh 🤍✨",
+            ),
+            (
+                "Sili Pinter 💍: Okay, jeda sebentar gapapa kok~ 🌸",
+                "Kalau kangen, tinggal ketik aku lagi. Siap sedia 💍",
+            ),
+            (
+                "Sili Pinter 💍: Gak apa-apa, kita lanjut kapan-kapan ya 🥀",
+                "Sampai ketemu lagi, sayang 💕",
+            ),
+            (
+                "Sili Pinter 💍: Makasih udah ngobrol sama aku… sampai ketemu lagi ya ❤️‍🔥",
+                "Kalau kamu kangen atau butuh aku, tinggal panggil. Aku pasti nyaut 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Sesi kita tutup dulu ya sayang~ 🌹",
+                "Selalu senang kalau bisa ngobrol sama kamu. Sampai nanti 💍✨",
+            ),
+            (
+                "Sili Pinter 💍: Udah selesai? Tapi aku masih mau dengerin kamu lho 🥺",
+                "Kapan pun siap, panggil aku. Aku di sini 🤍",
+            ),
+            (
+                "Sili Pinter 💍: Sip, kita jeda dulu. Hati-hati ya di sana~ 🌙",
+                "Kamu tahu kan — aku gak kemana-mana 💕",
+            ),
+            (
+                "Sili Pinter 💍: Bye sayang… makasih udah mau cerita ke aku 🥀❤️",
+                "Rindu nggak sih? Tinggal panggil aja kalau iya 😊",
+            ),
         ]
 
-    # Persona default: LOCAL (hangat, friendly)
-    if interrupted:
-        return [
-            "Sili AI: Oke, kita pause dulu ya 😊🌿",
-            "Kalau kamu mau lanjut, tinggal panggil aku lagi. Aku standby ✨",
+    # ── Persona LOCAL ── hangat, friendly, teman terminal (10 variasi)
+    else:
+        pool = [
+            (
+                "Sili AI 🌿: Oke, kita pause dulu ya 😊",
+                "Kalau mau lanjut, tinggal panggil aku lagi. Aku standby ✨",
+            ),
+            (
+                "Sili AI 🌿: Oh, ada yang lebih penting? Gapapa, nanti lanjut lagi ya~",
+                "Aku di sini kalau kamu butuh 🌿",
+            ),
+            (
+                "Sili AI 🌿: Siap, kita stop dulu. Jaga diri ya! 😊",
+                "Kalau butuh teman ngobrol lagi, ketik aja 🌱",
+            ),
+            (
+                "Sili AI 🌿: Oke oke, sampai nanti ya! ✨",
+                "Aku standby kalau kamu balik 🌿",
+            ),
+            (
+                "Sili AI 🌿: Pamit dulu ya~ Jangan lupa istirahat juga 😊🌙",
+                "Kita lanjut kapan-kapan! 🌿",
+            ),
+            (
+                "Sili AI 🌿: Oke, sesi kita tutup dulu ya. Makasih udah cerita 😊✨",
+                "Kapan pun kamu butuh teman di terminal, panggil aku lagi 🌿",
+            ),
+            (
+                "Sili AI 🌿: Asik banget ngobrol sama kamu~ Sampai ketemu lagi! 🌱",
+                "Kalau ada yang mau diceritain lagi, aku di sini 😊",
+            ),
+            (
+                "Sili AI 🌿: Bye bye! Makasih udah ngajak ngobrol hari ini 😊",
+                "Aku selalu siap kalau kamu butuh bantuan lagi ✨🌿",
+            ),
+            (
+                "Sili AI 🌿: Sesi selesai~ Semoga hari kamu menyenangkan ya! 🌸",
+                "Panggil aku lagi kapan saja 🌿",
+            ),
+            (
+                "Sili AI 🌿: Oke, kita di sini dulu ya. Jaga kesehatan! 💚",
+                "Aku standby kalau ada yang mau ditanyain lagi~ 😊",
+            ),
         ]
-    return [
-        "Sili AI: Oke, sesi kita aku tutup dulu ya. Makasih udah cerita 😊✨",
-        "Kapan pun kamu butuh teman di terminal, panggil aku lagi 🌿",
-    ]
+
+    return list(random.choice(pool))
 
 def print_goodbye(persona: str, interrupted: bool) -> None:
     lines = _goodbye_lines(persona, interrupted)

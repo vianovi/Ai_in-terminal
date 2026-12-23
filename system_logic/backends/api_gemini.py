@@ -1,29 +1,31 @@
 from __future__ import annotations
 
+from typing import Any
+
 import os
 import re
 
 from system_logic.core.utils import http_json, normalize_model_id
 
 
-def api_provider(cfg: dict) -> str:
+def api_provider(cfg: dict[str, Any]) -> str:
     return (cfg.get("api", {}).get("provider") or "gemini").strip().lower()
 
 
-def api_active_model_raw(cfg: dict) -> str:
+def api_active_model_raw(cfg: dict[str, Any]) -> str:
     return str(cfg.get("api", {}).get("active_model") or "").strip()
 
 
-def gemini_key(cfg: dict) -> tuple[str, str]:
+def gemini_key(cfg: dict[str, Any]) -> tuple[str, str]:
     env_name = str(cfg.get("api", {}).get("gemini_api_key_env") or "GEMINI_API_KEY")
     return (os.environ.get(env_name) or "").strip(), env_name
 
 
-def gemini_model_id(cfg: dict) -> str:
+def gemini_model_id(cfg: dict[str, Any]) -> str:
     return normalize_model_id(api_active_model_raw(cfg) or "gemini-2.5-flash")
 
 
-def validate_api_config(cfg: dict) -> tuple[bool, str, str]:
+def validate_api_config(cfg: dict[str, Any]) -> tuple[bool, str, str]:
     prov = api_provider(cfg)
     raw_model = api_active_model_raw(cfg)
     model = normalize_model_id(raw_model)
@@ -50,9 +52,9 @@ def validate_api_config(cfg: dict) -> tuple[bool, str, str]:
     return True, "API siap.", "Validasi provider/model/key lulus."
 
 
-def build_payload(messages: list[dict], max_output_tokens: int, json_schema: dict | None = None) -> dict:
+def build_payload(messages: list[dict[str, Any]], max_output_tokens: int, json_schema: dict[str, Any] | None = None) -> dict[str, Any]:
     system_texts: list[str] = []
-    contents: list[dict] = []
+    contents: list[dict[str, Any]] = []
 
     for m in messages:
         role = (m.get("role") or "").lower()
@@ -66,7 +68,7 @@ def build_payload(messages: list[dict], max_output_tokens: int, json_schema: dic
         else:
             contents.append({"role": "model", "parts": [{"text": content}]})
 
-    payload: dict = {
+    payload: dict[str, Any] = {
         "contents": contents or [{"role": "user", "parts": [{"text": ""}]}],
         "generationConfig": {
             "maxOutputTokens": int(max_output_tokens),
@@ -85,7 +87,7 @@ def build_payload(messages: list[dict], max_output_tokens: int, json_schema: dic
     return payload
 
 
-def generate(cfg: dict, messages: list[dict], timeout: int, max_output_tokens: int, json_schema: dict | None = None) -> str:
+def generate(cfg: dict[str, Any], messages: list[dict[str, Any]], timeout: int, max_output_tokens: int, json_schema: dict[str, Any] | None = None) -> str:
     key, _env = gemini_key(cfg)
     model = gemini_model_id(cfg)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -104,7 +106,7 @@ def generate(cfg: dict, messages: list[dict], timeout: int, max_output_tokens: i
     return text
 
 
-def list_models(cfg: dict, timeout: int = 12) -> list[dict]:
+def list_models(cfg: dict[str, Any], timeout: int = 12) -> list[dict[str, Any]]:
     key, _env = gemini_key(cfg)
     if not key:
         return []
@@ -115,7 +117,7 @@ def list_models(cfg: dict, timeout: int = 12) -> list[dict]:
     return models if isinstance(models, list) else []
 
 
-def model_support_summary(cfg: dict) -> tuple[bool, str]:
+def model_support_summary(cfg: dict[str, Any]) -> tuple[bool, str]:
     raw = api_active_model_raw(cfg) or ""
     wanted_norm = "models/" + normalize_model_id(raw or "")
     if wanted_norm == "models/":
@@ -157,10 +159,41 @@ def model_support_summary(cfg: dict) -> tuple[bool, str]:
     return True, "Model terdeteksi dan mendukung generateContent."
 
 
-def selftest(cfg: dict) -> tuple[bool, str]:
+def selftest(cfg: dict[str, Any]) -> tuple[bool, str]:
     try:
         msgs = [{"role": "system", "content": "Jawab satu kata saja: OK."}, {"role": "user", "content": "ping"}]
         _ = generate(cfg, msgs, timeout=12, max_output_tokens=16)
         return True, "Self-test API berhasil."
     except Exception as ex:
         return False, str(ex)
+
+from collections.abc import Iterator
+import json
+import urllib.request
+
+
+from collections.abc import Iterator
+import json
+import urllib.request
+
+def generate_stream(cfg: dict[str, Any], messages: list[dict[str, Any]], timeout: int, max_output_tokens: int) -> Iterator[str]:
+    key, env_name = gemini_key(cfg)
+    if not key: raise ValueError(f"Env '{env_name}' kosong di proses yang menjalankan ai-term.")
+    model = gemini_model_id(cfg)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={key}"
+    payload = build_payload(messages, max_output_tokens, None)
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        while True:
+            line = resp.readline()
+            if not line:
+                break
+            line_str = line.decode("utf-8").strip()
+            if line_str.startswith("data: "):
+                try:
+                    obj = json.loads(line_str[6:])
+                    text = obj.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                    if text: yield text
+                except Exception:
+                    pass

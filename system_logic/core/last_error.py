@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import datetime as _dt
 
 from system_logic.core.paths import APP_DIR, LAST_ERROR_PATH
@@ -21,7 +23,7 @@ def record_last_error(stage: str, backend: str, detail: str) -> None:
         pass
 
 
-def read_last_error() -> dict | None:
+def read_last_error() -> dict[str, Any] | None:
     try:
         raw = read_json_safe(LAST_ERROR_PATH, default=None)
         return raw if isinstance(raw, dict) else None

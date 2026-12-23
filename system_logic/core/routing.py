@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from dataclasses import dataclass
 
 
@@ -40,19 +42,19 @@ class RouteInfo:
         return base
 
 
-def backend_mode(cfg: dict) -> str:
+def backend_mode(cfg: dict[str, Any]) -> str:
     return (cfg.get("backend_mode") or "local").strip().lower()
 
 
-def api_provider(cfg: dict) -> str:
+def api_provider(cfg: dict[str, Any]) -> str:
     return (cfg.get("api", {}).get("provider") or "gemini").strip().lower()
 
 
-def api_active_model_raw(cfg: dict) -> str:
+def api_active_model_raw(cfg: dict[str, Any]) -> str:
     return str(cfg.get("api", {}).get("active_model") or "").strip()
 
 
-def route_info(cfg: dict, want: str) -> RouteInfo:
+def route_info(cfg: dict[str, Any], want: str) -> RouteInfo:
     """
     Resolve route (local/api) for a given intent (ask/cmd/ai).
     want dipakai untuk memilih model lokal yang beda antara ask/cmd.

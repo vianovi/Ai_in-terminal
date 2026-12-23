@@ -1,0 +1,6 @@
+# Optional Python dependencies for Media & Document Toolkit features.
+Pillow
+yt-dlp
+gallery-dl
+pdf2docx
+python-docx

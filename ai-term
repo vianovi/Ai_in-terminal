@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import sys
 
-# from ai_logic.common import load_config
-# from ai_logic.bridge import dispatch
-
 from system_logic.core.config import load_config
-from system_logic.app.bridge import dispatch
+from system_logic.app.bridge import check_root_invocation, dispatch
 
 def main(argv: list[str]) -> int:
+    gate_rc = check_root_invocation(argv)
+    if gate_rc is not None:
+        return gate_rc
     cfg = load_config()
     return dispatch(argv, cfg)
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from system_logic.terminal.ansi import print_info, print_brief_error
 
 

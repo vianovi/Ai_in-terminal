@@ -6,7 +6,7 @@ from system_logic.core.paths import APP_DIR, MEMORY_PATH
 from system_logic.core.storage import atomic_write_json, ensure_dir, read_json_safe
 
 
-def load_memory(cfg: dict) -> dict:
+def load_memory(cfg: dict[str, Any]) -> dict[str, Any]:
     if not cfg.get("memory", {}).get("enabled", True):
         return {"enabled": False, "summary": ""}
 
@@ -22,7 +22,7 @@ def load_memory(cfg: dict) -> dict:
     return {"enabled": bool(d.get("enabled", True)), "summary": str(d.get("summary") or "")}
 
 
-def save_memory(summary: str, cfg: dict) -> None:
+def save_memory(summary: str, cfg: dict[str, Any]) -> None:
     if not cfg.get("memory", {}).get("enabled", True):
         return
 
@@ -33,7 +33,7 @@ def save_memory(summary: str, cfg: dict) -> None:
     atomic_write_json(MEMORY_PATH, {"enabled": True, "summary": s})
 
 
-def mem_context_text(cfg: dict) -> str:
+def mem_context_text(cfg: dict[str, Any]) -> str:
     mem = load_memory(cfg)
     if not mem.get("enabled", True):
         return ""

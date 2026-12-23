@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import sys
 
 from .app import run_dashboard
@@ -8,7 +10,7 @@ from .actions import deep_local, deep_api
 from .deep_select import select_mode
 
 
-def handle(argv: list[str], cfg: dict) -> int:
+def handle(argv: list[str], cfg: dict[str, Any]) -> int:
     args = [a.strip() for a in (argv or []) if a.strip()]
 
     # Plain report: no fullscreen, no action, no prompt

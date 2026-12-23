@@ -12,17 +12,18 @@ from typing import Any
 # Daftar folder subcommand yang diharapkan ada.
 # Tambahkan nama folder baru di sini jika membuat fitur baru.
 TARGET_SUBCOMMANDS = [
-    "run",      # Priority: High (Refactored)
-    "help",     # Core
-    "status",   # Core
-    "mon",      # Pending Refactor
-    "gitx",     # Pending Refactor
-    "ghx",      # Pending Refactor
+    "run",      # core + AI run features
+    "help",     # Core help (built-in)
+    "status",   # Core + AI status
+    "models",   # List AI models
+    "mon",      # core + monitoring features
+    "gitx",     # core + git features
+    "ghx",      # pending (GitHub CLI)
 ]
 
 COMMANDS: dict[str, Any] = {}
 
-def _register_safely():
+def _register_safely() -> Any:
     """
     Melakukan import otomatis. Jika folder/file tidak ditemukan,
     subcommand tersebut diabaikan (silent skip) agar main app tetap jalan.
@@ -45,6 +46,7 @@ def _register_safely():
                 pass
 
         except ImportError:
+            pass
             # Ini wajar jika folder belum dibuat atau dependencies kurang.
             # Kita telan error-nya agar CLI tetap hidup.
             continue
@@ -72,7 +74,7 @@ def get_module(name: str) -> Any:
     return COMMANDS.get(name)
 
 
-def dispatch(name: str, argv: list[str], cfg: dict) -> int:
+def dispatch(name: str, argv: list[str], cfg: dict[str, Any]) -> int:
     """
     Menjalankan handle() milik subcommand yang diminta.
     """

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from .keys import read_key
 from . import ui
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import time
 from datetime import datetime
@@ -69,7 +71,7 @@ def _is_timeout(msg: str) -> bool:
     return ("timed out" in s) or ("timeout" in s)
 
 
-def _http_json_get(url: str, timeout_s: float) -> tuple[bool, dict, str, int]:
+def _http_json_get(url: str, timeout_s: float) -> tuple[bool, dict[str, Any], str, int]:
     t0 = time.perf_counter()
     try:
         req = Request(url=url, headers={"Accept": "application/json"}, method="GET")
@@ -93,7 +95,7 @@ def _http_json_get(url: str, timeout_s: float) -> tuple[bool, dict, str, int]:
         return False, {}, msg, dt
 
 
-def probe_local(cfg: dict) -> LocalProbe:
+def probe_local(cfg: dict[str, Any]) -> LocalProbe:
     host = (ollama_host(cfg) or "").strip().rstrip("/")
     if not host:
         return LocalProbe(
@@ -161,7 +163,7 @@ def probe_local(cfg: dict) -> LocalProbe:
     )
 
 
-def probe_api(cfg: dict) -> ApiProbe:
+def probe_api(cfg: dict[str, Any]) -> ApiProbe:
     prov = (api_provider(cfg) or "").strip().lower() or "gemini"
     active = api_active_model_raw(cfg) or ""
     if prov == "gemini":
@@ -219,7 +221,7 @@ def probe_last_error() -> LastErrorBrief:
     )
 
 
-def build_conclusion(cfg: dict, local: LocalProbe, api: ApiProbe, reg: RegistryProbe) -> tuple[list[str], list[str]]:
+def build_conclusion(cfg: dict[str, Any], local: LocalProbe, api: ApiProbe, reg: RegistryProbe) -> tuple[list[str], list[str]]:
     mode = (backend_mode(cfg) or "").strip().lower()
     prov = (api_provider(cfg) or "").strip().upper()
     api_model = api_active_model_raw(cfg) or "(unset)"
@@ -271,7 +273,7 @@ def build_conclusion(cfg: dict, local: LocalProbe, api: ApiProbe, reg: RegistryP
     return diagnosis, next_actions[:4]
 
 
-def collect_snapshot(cfg: dict) -> Snapshot:
+def collect_snapshot(cfg: dict[str, Any]) -> Snapshot:
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     workspace = _find_repo_root(Path(__file__))
 

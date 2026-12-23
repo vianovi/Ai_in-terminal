@@ -1,20 +1,22 @@
 from __future__ import annotations
 
+from typing import Any
+
 from system_logic.core.utils import http_json, looks_like_conn_refused
 
 
-def ollama_host(cfg: dict) -> str:
+def ollama_host(cfg: dict[str, Any]) -> str:
     return str(cfg.get("ollama", {}).get("host") or "http://localhost:11434").strip()
 
 
-def local_model_for(cfg: dict, kind: str) -> str:
+def local_model_for(cfg: dict[str, Any], kind: str) -> str:
     o = cfg.get("ollama", {})
     key = "active_model_ask" if kind == "ask" else "active_model_cmd"
     return str(o.get(key) or "").strip()
 
 
 def list_models(host: str) -> list[str]:
-    data = http_json("GET", f"{host}/api/tags", None, timeout=10)
+    data = http_json("GET", f"{host}/api/tags", None, timeout=10.0)
     out: list[str] = []
     for m in data.get("models", []):
         name = m.get("name")
@@ -23,11 +25,12 @@ def list_models(host: str) -> list[str]:
     return out
 
 
-def chat(host: str, model: str, messages: list[dict], timeout: int, num_predict: int) -> str:
+def chat(host: str, model: str, messages: list[dict[str, Any]], timeout: float, num_predict: int) -> str:
     payload = {
         "model": model,
         "messages": messages,
         "stream": False,
+        "keep_alive": "15m",
         "options": {
             "num_predict": int(num_predict),
             "num_ctx": 2048,
@@ -35,10 +38,10 @@ def chat(host: str, model: str, messages: list[dict], timeout: int, num_predict:
     }
     data = http_json("POST", f"{host}/api/chat", payload, timeout=timeout)
     msg = data.get("message", {})
-    return (msg.get("content") or "").strip()
+    return str(msg.get("content") or "").strip()
 
 
-def readiness(cfg: dict) -> dict:
+def readiness(cfg: dict[str, Any]) -> dict[str, Any]:
     """
     Check readiness untuk status:
     - server reachable
@@ -50,7 +53,7 @@ def readiness(cfg: dict) -> dict:
     sel_ask = local_model_for(cfg, "ask")
     sel_cmd = local_model_for(cfg, "cmd")
 
-    res = {
+    res: dict[str, Any] = {
         "ok": False,
         "catatan": "",
         "detail": "",
@@ -90,7 +93,7 @@ def readiness(cfg: dict) -> dict:
         return res
 
     selected = {m.strip() for m in (sel_ask, sel_cmd) if m.strip()}
-    available = set(res["models"])
+    available = set(models)
     res["selected_ok"] = (not selected) or selected.issubset(available)
     if not res["selected_ok"]:
         res["catatan"] = "Model aktif di config tidak ditemukan."
@@ -102,8 +105,8 @@ def readiness(cfg: dict) -> dict:
         return res
 
     try:
-        test_model = sel_ask or res["models"][0]
-        _ = chat(host, test_model, [{"role": "user", "content": "ping"}], timeout=12, num_predict=8)
+        test_model = sel_ask or models[0]
+        _ = chat(host, test_model, [{"role": "user", "content": "ping"}], timeout=12.0, num_predict=8)
     except Exception as ex:
         res["catatan"] = "Ollama terjangkau, tapi inference bermasalah."
         res["detail"] = str(ex)
@@ -119,3 +122,33 @@ def readiness(cfg: dict) -> dict:
     res["detail"] = "Model terdeteksi dan self-test inference berhasil."
     res["langkah"] = ["Kamu bisa pakai ask/cmd di mode local atau auto."]
     return res
+
+from collections.abc import Iterator
+import json
+import urllib.request
+
+def chat_stream(host: str, model: str, messages: list[dict[str, Any]], timeout: float, num_predict: int) -> Iterator[str]:
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": True,
+        "keep_alive": "15m",
+        "options": {
+            "num_predict": int(num_predict),
+            "num_ctx": 2048,
+        },
+    }
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(f"{host}/api/chat", data=data, headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        while True:
+            line = resp.readline()
+            if not line:
+                break
+            try:
+                chunk = json.loads(line.decode("utf-8"))
+                content = chunk.get("message", {}).get("content", "")
+                if content:
+                    yield content
+            except Exception:
+                pass

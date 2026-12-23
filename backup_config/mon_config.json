@@ -1,0 +1,114 @@
+{
+  "version": 7.0,
+  "sentinel": {
+    "enabled": true,
+    "interval_seconds": 1.0,
+    "log_path": "/home/silinux/.config/ai-term/mon_logs/sentinel.log",
+    "archive_path": "/home/silinux/Documents/MyPlaygraund/AI_in-terminal/mon_log-archive",
+    "thresholds": {
+      "phase1_watch": {
+        "ram_pct": 78.0
+      },
+      "phase2_warn": {
+        "ram_pct": 84.0
+      },
+      "phase3_swap_active": {
+        "ram_avail_pct": 12.0,
+        "zram_pct": 85.0,
+        "swap_file_pct": 25.0
+      },
+      "phase4_danger": {
+        "ram_avail_pct": 6.0,
+        "zram_pct": 92.0,
+        "swap_file_pct": 40.0,
+        "zram_only_avail_pct": 5.5,
+        "critical_ram_avail_pct": 2.5,
+        "critical_swap_file_pct": 80.0,
+        "confirm_ticks": 3,
+        "emergency_confirm_ticks": 2,
+        "min_victim_mb": 120.0,
+        "post_kill_cooldown_sec": 3.0
+      }
+    },
+    "logging": {
+      "max_file_mb": 5.0,
+      "phase2_interval_sec": 2.0,
+      "phase3_interval_sec": 1.0,
+      "phase4_interval_sec": 0.0
+    },
+    "never_kill": [
+      "systemd",
+      "init",
+      "Xorg",
+      "wayland",
+      "kwin_wayland",
+      "gnome-shell",
+      "surfaceflinger",
+      "dbus-daemon",
+      "dbus-broker",
+      "pipewire",
+      "pulseaudio",
+      "wireplumber",
+      "NetworkManager",
+      "wpa_supplicant",
+      "sshd",
+      "login",
+      "bash",
+      "fish",
+      "zsh",
+      "konsole",
+      "gnome-terminal",
+      "alacritty",
+      "kitty",
+      "wezterm",
+      "tmux",
+      "ai-term"
+    ],
+    "priority_apps": [
+      "code",
+      "dockerd",
+      "containerd"
+    ],
+    "kill_strategy": "tiered_anti_freeze"
+  },
+  "ui": {
+    "refresh_rate": 1.0,
+    "show_disks": true,
+    "show_hdd_temp": false,
+    "compact_mode": false,
+    "limits": {
+      "cpu_warn": 70,
+      "cpu_crit": 90,
+      "ram_warn": 80,
+      "ram_crit": 90,
+      "temp_warn": 70,
+      "temp_crit": 85,
+      "ping_warn": 50,
+      "ping_crit": 150
+    }
+  },
+  "collectors": {
+    "ping_target": "google.com",
+    "ping_interval": 2.0,
+    "disk_history_window_months": 30
+  },
+  "disk": {
+    "use_serial_id": true,
+    "history_window_months": 30,
+    "known_devices": {
+      "Micron_2400_MTFDKBA512QFM#23444493640C": {
+        "model": "Micron_2400_MTFDKBA512QFM",
+        "serial": "23444493640C",
+        "last_dev": "nvme0n1"
+      },
+      "ST1000VM002-1CT162#S1G2DM4G": {
+        "model": "ST1000VM002-1CT162",
+        "serial": "S1G2DM4G",
+        "last_dev": "sda"
+      }
+    }
+  },
+  "battery": {
+    "history_default_days": 30
+  }
+}

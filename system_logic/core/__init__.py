@@ -1,3 +1,4 @@
+from typing import Any
 """
 system_logic.core
 Core layer: paths/config/storage/safety/routing/exec/memory/last_error.

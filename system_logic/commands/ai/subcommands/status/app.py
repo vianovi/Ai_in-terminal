@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any, Optional, List, Tuple, Dict
+
 from . import ui
 from .keys import read_key
 from .collectors import collect_snapshot
@@ -112,8 +114,18 @@ def _render_snapshot(s: Snapshot, state: DashState) -> None:
     for ln in ui.wrap_line(s.registry.detail, width=min(cols, 110)):
         print(ui.clamp(f"- detail         : {ln}", cols))
     print("")
+    # Available Tools (Control Panel Hint)
+    print(ui.section("Available Tools & Modules"))
+    print(ui.clamp(f"- {ui.c_cyan()}ask{ui.c_reset()}       : AI Assistant (Chat / One-Shot)", cols))
+    print(ui.clamp(f"- {ui.c_cyan()}cmd{ui.c_reset()}       : Generate bash commands", cols))
+    print(ui.clamp(f"- {ui.c_cyan()}mon{ui.c_reset()}       : Real-time System Monitor", cols))
+    print(ui.clamp(f"- {ui.c_cyan()}toolkit{ui.c_reset()}   : Downloader, Speedtest, URL Inspector", cols))
+    print(ui.clamp(f"- {ui.c_cyan()}xray{ui.c_reset()}      : Security OSINT, File Entropy, Net Scanner", cols))
+    print(ui.clamp(f"- {ui.c_cyan()}gitx{ui.c_reset()}      : AI Git Assistant (auto-commit)", cols))
+    print("")
 
     # Conclusion
+
     print(ui.section("Conclusion"))
     for d in s.conclusion[:6]:
         for ln in ui.wrap_line(d, width=min(cols, 110)):
@@ -160,7 +172,7 @@ def _render_snapshot(s: Snapshot, state: DashState) -> None:
     print(ui.clamp(ui.footer_line(msg, cols), cols))
 
 
-def run_dashboard(cfg: dict) -> int:
+def run_dashboard(cfg: dict[str, Any]) -> int:
     state = DashState()
     snap = collect_snapshot(cfg)
 
